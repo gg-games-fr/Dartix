@@ -20,3 +20,8 @@ Pour l'afficher avant l'écran d'accueil : crée `gg-intro.js` définissant `win
 
 ## Afficheur ESP32 (plus tard)
 L'application émet des événements `flechettes` (`window.addEventListener('flechettes', e => …)` ou `window.onFlechettes`) pour piloter une matrice LED.
+
+## Version 3 – cible lointaine
+- Calibration : zoom (pince, molette, curseur), « Cadrer sur la cible », flèches de déplacement, zoom caméra matériel si le téléphone le permet.
+- Caméra en 1920×1080 si possible ; la détection travaille sur la zone zoomée.
+- Détection : seuil de mouvement adaptatif au bruit (faible lumière), image de référence remise à jour automatiquement après 2 grosses variations.

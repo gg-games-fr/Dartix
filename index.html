@@ -156,7 +156,8 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <details><summary class="muted" style="cursor:pointer">Conseils d'installation</summary>
         <ul class="muted" style="margin:8px 0 0;padding-left:20px">
           <li>Fixe le téléphone (trépied, support) : il ne doit plus bouger après la calibration.</li>
-          <li>Place-le de côté ou en biais (30 à 45° idéalement), en voyant toute la cible.</li>
+          <li>Place-le de face ou légèrement en biais (idéalement moins de 45°) : de côté, la cible est écrasée et la précision s'effondre.</li>
+          <li>Si la cible est loin, utilise le zoom de la calibration : l'application travaille alors sur la zone zoomée, plus détaillée.</li>
           <li>Éclaire la cible de façon uniforme, sans reflet ni ombre marquée.</li>
           <li>Après chaque tour, retire les fléchettes : Dartix passe alors au joueur suivant.</li>
         </ul>
@@ -167,6 +168,9 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
   <!-- ÉTAPE 2 : CALIBRATION -->
   <section id="screen_calib">
     <style>
+    .zoombox{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:rgba(8,4,30,.6)}
+    .zoombox .line{display:flex;align-items:center;gap:10px}.zoombox input[type=range]{flex:1;min-width:0}
+    .dpad{display:inline-flex;gap:4px;margin-left:auto}.dpad button{width:38px;height:38px;border-radius:10px;border:2px solid var(--line);background:rgba(8,4,30,.9);color:var(--cy)}
     .diagram{width:150px;height:150px;flex:none;background:rgba(8,4,30,.9);border-radius:12px;border:2px solid var(--line)}
     .pts{display:flex;gap:6px}
     .pts button{flex:1;padding:9px 0;border-radius:10px;border:2px solid var(--line);background:rgba(8,4,30,.9);font:700 14px var(--f1);color:var(--muted)}
@@ -176,6 +180,16 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <h2>Calibrer la cible</h2>
       <div class="muted">Fais glisser les 5 points sur la cible. La grille doit recouvrir exactement les fils. Touche l'écran pour déplacer le point actif, la loupe t'aide à viser.</div>
       <div id="calNote" class="muted" style="color:var(--cy)" hidden></div>
+      <div class="zoombox">
+        <div class="line"><b>🔍 Zoom</b><input id="zoom" type="range" min="1" max="8" step="0.05" value="1" aria-label="Zoom"><span id="zoomV" class="muted">1×</span></div>
+        <div class="row">
+          <button id="zoomFit" class="btn green">🎯 Cadrer sur la cible</button>
+          <button id="zoomReset" class="btn">Vue entière</button>
+          <span class="dpad"><button id="panL" aria-label="Gauche">◀</button><button id="panU" aria-label="Haut">▲</button><button id="panD" aria-label="Bas">▼</button><button id="panR" aria-label="Droite">▶</button></span>
+        </div>
+        <div id="hwZoomRow" class="line" hidden><b>📷 Zoom caméra</b><input id="hwZoom" type="range" aria-label="Zoom de la caméra"><span id="hwZoomV" class="muted"></span></div>
+        <div class="muted">Pince à deux doigts pour zoomer et déplacer l'image (molette sur ordinateur). Place d'abord les 5 points au mieux, touche « Cadrer sur la cible », puis affine chaque point.</div>
+      </div>
       <div class="pts" id="ptBtns"></div>
       <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
         <div id="diagram"></div>
@@ -587,10 +601,12 @@ document.body.appendChild(video);
 const photoCv=document.createElement('canvas');
 async function startCamera(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia)throw new Error('nocam');
-  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:720}},audio:false});
+  const stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1920},height:{ideal:1080}},audio:false});
   video.srcObject=stream;await video.play();
   if(!video.videoWidth)await new Promise(r=>{video.onloadedmetadata=()=>r();});
-  src.type='camera';src.el=video;src.w=video.videoWidth;src.h=video.videoHeight;
+  src.type='camera';src.el=video;src.w=video.videoWidth;src.h=video.videoHeight;src.hz=null;
+  try{const tr=stream.getVideoTracks()[0],caps=tr.getCapabilities?tr.getCapabilities():{};
+    if(caps.zoom&&caps.zoom.max>caps.zoom.min){const st=tr.getSettings?tr.getSettings():{};src.hz={tr,min:caps.zoom.min,max:caps.zoom.max,step:caps.zoom.step||0.1,val:st.zoom||caps.zoom.min};}}catch(e){}
 }
 function loadPhotoFile(file){
   return new Promise((res,rej)=>{
@@ -608,6 +624,23 @@ function loadPhotoFile(file){
 
 /* ---------- Traitement ---------- */
 const P={w:0,h:0,H:null,Hinv:null,idx:null,bx:null,area:0,minA:0,maxA:0,pcv:document.createElement('canvas'),dbgCv:document.createElement('canvas')};
+const view={x:0,y:0,w:1,h:1};   // zone de l'image source utilisée (zoom numérique uniforme)
+const MINW=0.125;
+function syncZoomUI(){const z=1/view.w;const el=$('#zoom');if(el){el.value=z;$('#zoomV').textContent=z.toFixed(1)+'×';}}
+function setView(x,y,w){
+  w=Math.min(1,Math.max(MINW,w));x=Math.min(1-w,Math.max(0,x));y=Math.min(1-w,Math.max(0,y));
+  cal.pts=cal.pts.map(([nx,ny])=>[(view.x+nx*view.w-x)/w,(view.y+ny*view.h-y)/w]);
+  view.x=x;view.y=y;view.w=w;view.h=w;syncZoomUI();
+}
+function resetView(){view.x=0;view.y=0;view.w=1;view.h=1;syncZoomUI();}
+function fitTarget(){
+  const a=cal.pts.map(([nx,ny])=>[(view.x+nx*view.w)*src.w,(view.y+ny*view.h)*src.h]);
+  const xs=a.map(p=>p[0]),ys=a.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);
+  const need=Math.max(x1-x0,(y1-y0)*src.w/src.h)*1.4,w=need/src.w;
+  const cx=(x0+x1)/2/src.w,cy=(y0+y1)/2/src.h;
+  setView(cx-Math.max(MINW,Math.min(1,w))/2,cy-Math.max(MINW,Math.min(1,w))/2,w);
+}
 function allocProc(){
   P.w=PW;P.h=Math.round(PW*src.h/src.w);
   P.pcv.width=P.w;P.pcv.height=P.h;P.pctx=P.pcv.getContext('2d',{willReadFrequently:true});
@@ -616,7 +649,7 @@ function allocProc(){
   for(const k of ['cur','prev','ref','g','t2','bin','tmp','dil'])P[k]=new Uint8Array(n);
   P.labels=new Int32Array(n);P.stack=new Int32Array(n);P.idx=null;P.H=null;P.Hinv=null;
 }
-function grab(into){P.pctx.drawImage(src.el,0,0,P.w,P.h);const d=P.pctx.getImageData(0,0,P.w,P.h).data;grayBlur(d,P.w,P.h,into,P.g,P.t2);}
+function grab(into){P.pctx.drawImage(src.el,view.x*src.w,view.y*src.h,view.w*src.w,view.h*src.h,0,0,P.w,P.h);const d=P.pctx.getImageData(0,0,P.w,P.h).data;grayBlur(d,P.w,P.h,into,P.g,P.t2);}
 
 /* ---------- Calibration ---------- */
 const cal={pts:[],active:0};
@@ -629,7 +662,7 @@ function computeH(){
   P.H=H;P.Hinv=Hi;return true;
 }
 function loadCal(){try{return JSON.parse(localStorage.getItem('fl_cal')||'null');}catch(e){return null;}}
-function saveCal(){try{localStorage.setItem('fl_cal',JSON.stringify({pts:cal.pts,aspect:src.w/src.h}));}catch(e){}}
+function saveCal(){try{localStorage.setItem('fl_cal',JSON.stringify({pts:cal.pts,aspect:src.w/src.h,view:{x:view.x,y:view.y,w:view.w},hz:src.hz?src.hz.val:null}));}catch(e){}}
 function prepareDetector(){
   const bxC=bboxOfCircle(P.H,190,P.w,P.h);
   P.idx=buildMask(P.w,P.h,P.Hinv,P.H,185,bxC);           // mouvement + luminosité
@@ -637,7 +670,7 @@ function prepareDetector(){
   P.idxA=buildMask(P.w,P.h,P.Hinv,P.H,330,P.bx);          // zone élargie : ailettes qui dépassent de la cible
   P.core=new Uint8Array(P.w*P.h);
   buildMask(P.w,P.h,P.Hinv,P.H,175,bxC).forEach(i=>{P.core[i]=1;});
-  P.area=polyArea(P.H,170);P.minA=Math.max(10,0.0006*P.area);P.maxA=0.10*P.area;
+  P.area=polyArea(P.H,170);P.minA=Math.max(10,0.0006*P.area);P.maxA=Math.max(0.16*P.area,0.012*P.w*P.h);
   P.bin.fill(0);P.dil.fill(0);P.tmp.fill(0);
 }
 const PT_TXT=[
@@ -663,11 +696,14 @@ function renderCalibUI(){
   $('#diagram').innerHTML=diagramSVG(cal.active);
   $('#calNote').hidden=!calNote;$('#calNote').textContent=calNote;
   $('#calPhoto').hidden=src.type!=='photo';
+  const hr=$('#hwZoomRow');hr.hidden=!src.hz;
+  if(src.hz){const e=$('#hwZoom');e.min=src.hz.min;e.max=src.hz.max;e.step=src.hz.step;e.value=src.hz.val;$('#hwZoomV').textContent=(+src.hz.val).toFixed(1)+'×';}
+  syncZoomUI();
 }
 
 /* ---------- État du jeu ---------- */
 let g=null,screen='setup';
-const det={awaiting:'dart',switched:false,skip:false,had:false,lastMotion:0,mode:'idle',last:null,big:0};
+const det={awaiting:'dart',switched:false,skip:false,had:false,lastMotion:0,mode:'idle',last:null,big:0,noise:0,rebase:0};
 const undoStack=[];
 const pushUndo=()=>{undoStack.push(JSON.stringify(g));if(undoStack.length>60)undoStack.shift();};
 function startGame(){
@@ -748,7 +784,13 @@ function handleSettled(){
   if(det.awaiting==='clear'){if(res.status!=='none'){det.big=0;onClearDetected();}return;}
   if(g.turnEnded)return;
   if(res.status==='none'){P.ref.set(P.cur);toast("Aucune fléchette détectée. Utilise « + Fléchette » si elle est bien plantée.");return;}
-  if(res.status==='big'){det.big++;toast(det.big>=3?"Image trop différente : touche « Réinitialiser l'image de référence » dans les réglages":'Grosse variation (main devant la cible ?)');return;}
+  if(res.status==='big'){
+    det.big++;
+    if(det.big>=2){P.ref.set(P.cur);det.big=0;det.rebase++;toast(det.rebase>=2?"Image instable : fixe le téléphone (trépied) et recalibre si la grille ne colle plus":"Image de référence mise à jour automatiquement : relance ta fléchette si besoin");}
+    else toast('Grosse variation (main devant la cible ? lumière ?)');
+    return;
+  }
+  det.rebase=0;
   det.big=0;
   det.lastRaw=res.tip;
   const fx=res.tip[0]+0.5+cfg.tipDx,fy=res.tip[1]+0.5+cfg.tipDy;det.lastFix=[fx,fy];
@@ -767,7 +809,9 @@ function tick(){
   if(video.readyState<2)return;
   grab(P.cur);
   const now=performance.now();
-  if(motionFrac(P.cur,P.prev,P.idx,22)>0.0025){det.lastMotion=now;det.had=true;}
+  const fr=motionFrac(P.cur,P.prev,P.idx,22),thr=Math.max(0.0025,det.noise*3+0.0015);
+  if(fr>thr){det.lastMotion=now;det.had=true;}
+  else if(fr<0.02)det.noise=det.noise*0.97+fr*0.03;   // niveau de bruit de la caméra (faible lumière)
   det.mode=(now-det.lastMotion<650&&det.had)?'moving':'idle';
   const need=det.awaiting==='clear'?1400:650;
   if(det.had&&now-det.lastMotion>need){det.had=false;if(!g.over)handleSettled();}
@@ -828,7 +872,7 @@ function layoutStage(){
   if(!src.el)return;
   const avail=$('#stageCol').clientWidth||320;
   const wide=matchMedia('(min-width:900px)').matches;
-  const maxH=Math.max(220,innerHeight*(wide?0.78:0.46)),asp=src.w/src.h;
+  const maxH=Math.max(220,innerHeight*(wide?0.78:(screen==='calib'?0.56:0.46))),asp=src.w/src.h;
   const w=Math.min(avail,maxH*asp),h=w/asp;
   dpr=Math.min(2,devicePixelRatio||1);
   stage.style.width=w+'px';stage.style.height=h+'px';
@@ -869,7 +913,7 @@ let drag=null;
 function drawLoupe(){
   if(!drag)return;
   const [nx,ny]=cal.pts[drag.i],R=56*dpr,cx=nx<0.5?cw-R-8*dpr:R+8*dpr,cy=R+8*dpr;
-  const half=22,sx=nx*src.w,sy=ny*src.h;
+  const half=22*view.w*src.w/P.w,sx=(view.x+nx*view.w)*src.w,sy=(view.y+ny*view.h)*src.h;
   sctx.save();sctx.beginPath();sctx.arc(cx,cy,R,0,7);sctx.clip();
   sctx.fillStyle='#000';sctx.fillRect(cx-R,cy-R,2*R,2*R);
   try{sctx.drawImage(src.el,sx-half,sy-half,2*half,2*half,cx-R,cy-R,2*R,2*R);}catch(e){}
@@ -893,7 +937,7 @@ function frame(ts){
   requestAnimationFrame(frame);
   if(!src.el||screen==='setup'||ts-lastDraw<33)return;lastDraw=ts;
   if(!cw)layoutStage();
-  try{sctx.drawImage(src.el,0,0,cw,ch);}catch(e){return;}
+  try{sctx.drawImage(src.el,view.x*src.w,view.y*src.h,view.w*src.w,view.h*src.h,0,0,cw,ch);}catch(e){return;}
   const k=cw/P.w;
   if(screen==='calib'){computeH();drawBoard(k,true);drawHandles();drawLoupe();}
   else{
@@ -910,13 +954,25 @@ requestAnimationFrame(frame);
 
 /* ---------- Interactions sur la scène ---------- */
 const evN=e=>{const r=stage.getBoundingClientRect();return {nx:Math.min(1,Math.max(0,(e.clientX-r.left)/r.width)),ny:Math.min(1,Math.max(0,(e.clientY-r.top)/r.height)),r};};
+const ptrs=new Map();let pinch=null;
+function pinchStart(){
+  const a=[...ptrs.values()],r=stage.getBoundingClientRect();
+  const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1,mx=((a[0].x+a[1].x)/2-r.left)/r.width,my=((a[0].y+a[1].y)/2-r.top)/r.height;
+  pinch={d0:d,w0:view.w,sx:view.x+mx*view.w,sy:view.y+my*view.h};
+}
 stage.addEventListener('pointerdown',e=>{
+  ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(screen==='calib'&&ptrs.size===2){
+    if(drag&&drag.orig){cal.pts[drag.i]=drag.orig;}
+    drag=null;pinchStart();e.preventDefault();return;
+  }
+  if(ptrs.size>1)return;
   const {nx,ny,r}=evN(e);
   if(screen==='calib'){
     let best=-1,bd=34;
     cal.pts.forEach(([x,y],i)=>{const d=Math.hypot((x-nx)*r.width,(y-ny)*r.height);if(d<bd){bd=d;best=i;}});
     if(best<0)best=cal.active;
-    cal.active=best;cal.pts[best]=[nx,ny];drag={i:best};
+    cal.active=best;drag={i:best,orig:cal.pts[best].slice()};cal.pts[best]=[nx,ny];
     try{stage.setPointerCapture(e.pointerId);}catch(_){}
     renderCalibUI();e.preventDefault();
   }else if(screen==='game'&&cfg.tapMode&&P.Hinv&&g&&!g.over){
@@ -924,9 +980,35 @@ stage.addEventListener('pointerdown',e=>{
     registerDart({num:s.num,mult:s.mult,bx:X,by:Y,manual:true,onBoard:true});
   }
 });
-stage.addEventListener('pointermove',e=>{if(!drag)return;const {nx,ny}=evN(e);cal.pts[drag.i]=[nx,ny];});
-const endDrag=()=>{drag=null;};
+stage.addEventListener('pointermove',e=>{
+  if(ptrs.has(e.pointerId))ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
+  if(pinch&&ptrs.size>=2&&screen==='calib'){
+    const a=[...ptrs.values()],r=stage.getBoundingClientRect();
+    const d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y)||1,mx=((a[0].x+a[1].x)/2-r.left)/r.width,my=((a[0].y+a[1].y)/2-r.top)/r.height;
+    const w=Math.min(1,Math.max(MINW,pinch.w0*pinch.d0/d));
+    setView(pinch.sx-mx*w,pinch.sy-my*w,w);e.preventDefault();return;
+  }
+  if(!drag)return;const {nx,ny}=evN(e);cal.pts[drag.i]=[nx,ny];
+});
+const endDrag=e=>{if(e&&e.pointerId!==undefined)ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size||(e&&drag&&e.pointerId!==undefined))drag=null;};
 stage.addEventListener('pointerup',endDrag);stage.addEventListener('pointercancel',endDrag);
+stage.addEventListener('wheel',e=>{
+  if(screen!=='calib')return;e.preventDefault();
+  const r=stage.getBoundingClientRect(),mx=(e.clientX-r.left)/r.width,my=(e.clientY-r.top)/r.height;
+  const w=Math.min(1,Math.max(MINW,view.w*(e.deltaY>0?1.15:1/1.15))),sx=view.x+mx*view.w,sy=view.y+my*view.h;
+  setView(sx-mx*w,sy-my*w,w);
+},{passive:false});
+$('#zoom').addEventListener('input',e=>{const w=1/(+e.target.value),cx=view.x+view.w/2,cy=view.y+view.h/2;setView(cx-w/2,cy-w/2,w);});
+$('#zoomFit').addEventListener('click',fitTarget);
+$('#zoomReset').addEventListener('click',()=>setView(0,0,1));
+[['panL',-1,0],['panR',1,0],['panU',0,-1],['panD',0,1]].forEach(([id,dx,dy])=>$('#'+id).addEventListener('click',()=>setView(view.x+dx*view.w*0.2,view.y+dy*view.w*0.2,view.w)));
+$('#hwZoom').addEventListener('input',e=>{$('#hwZoomV').textContent=(+e.target.value).toFixed(1)+'×';});
+$('#hwZoom').addEventListener('change',async e=>{
+  if(!src.hz)return;const v=+e.target.value;
+  try{await src.hz.tr.applyConstraints({advanced:[{zoom:v}]});src.hz.val=v;}catch(err){toast("Zoom caméra non pris en charge sur cet appareil");return;}
+  await new Promise(r=>setTimeout(r,500));
+  resetView();cal.pts=defaultPts();calNote="Zoom caméra modifié : replace les 5 points sur la cible.";renderCalibUI();
+});
 
 /* ---------- Navigation ---------- */
 const SCREENS=['setup','calib','game'];
@@ -939,13 +1021,16 @@ function show(name){
   if(name!=='setup')requestAnimationFrame(()=>{layoutStage();});
 }
 function enterCalib(){
-  allocProc();
   const s=loadCal();
-  if(s&&src.type==='camera'&&Math.abs(s.aspect-src.w/src.h)<0.02){cal.pts=s.pts.map(p=>p.slice());calNote="Calibration précédente rechargée : vérifie qu'elle colle toujours à la cible.";}
-  else{cal.pts=defaultPts();calNote='';}
-  cal.active=0;drag=null;show('calib');computeH();renderCalibUI();
+  if(s&&src.type==='camera'&&Math.abs(s.aspect-src.w/src.h)<0.02){
+    if(s.hz&&src.hz&&Math.abs(s.hz-src.hz.val)>0.01){src.hz.val=s.hz;try{src.hz.tr.applyConstraints({advanced:[{zoom:s.hz}]}).catch(()=>{});}catch(e){}}
+    const v=s.view||{x:0,y:0,w:1};view.x=v.x;view.y=v.x===undefined?0:v.y;view.w=view.h=v.w;
+    allocProc();cal.pts=s.pts.map(p=>p.slice());calNote="Calibration précédente rechargée : vérifie qu'elle colle toujours à la cible.";
+  }else{resetView();allocProc();cal.pts=defaultPts();calNote='';}
+  syncZoomUI();cal.active=0;drag=null;show('calib');computeH();renderCalibUI();
 }
 function validateCalib(){
+  allocProc();
   if(!computeH()){toast('Calibration impossible : les points sont mal placés');return;}
   prepareDetector();grab(P.ref);P.prev.set(P.ref);P.cur.set(P.ref);
   if(src.type==='camera')saveCal();
@@ -1092,7 +1177,7 @@ syncSettingsUI();renderSetup();show('setup');
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 
 // accès pour les tests automatisés
-window.__fl={get g(){return g;},get P(){return P;},get det(){return det;},cal,cfg,handleSettled,registerDart,get src(){return src;}};
+window.__fl={view,setView,fitTarget,get g(){return g;},get P(){return P;},get det(){return det;},cal,cfg,handleSettled,registerDart,get src(){return src;}};
 })();
 
 </script>
