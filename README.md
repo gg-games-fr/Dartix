@@ -1,1 +1,22 @@
-# Dartix
+# Dartix – comptage automatique de fléchettes
+
+Application web (HTML/JS, sans serveur) : la caméra du téléphone détecte les fléchettes et compte les points (301/501/701, double-out, 1 à 4 joueurs). Installable comme une application (PWA).
+
+## Mettre en ligne sur GitHub Pages
+1. Crée un dépôt GitHub (par ex. `dartix`), public.
+2. Envoie **tout le contenu de ce dossier** à la racine du dépôt (`index.html`, `sw.js`, `manifest.webmanifest`, `assets/`, `fonts/`) : bouton *Add file > Upload files*.
+3. *Settings > Pages* : Source = `Deploy from a branch`, branche `main`, dossier `/ (root)`.
+4. Ouvre `https://TON-NOM.github.io/dartix/` sur le téléphone (https obligatoire pour la caméra).
+5. Menu du navigateur > « Ajouter à l'écran d'accueil » pour l'installer avec l'icône.
+
+## Mise à jour
+Après chaque modification, change `CACHE = 'dartix-v1'` dans `sw.js` (v2, v3…) pour forcer les téléphones à recharger.
+
+## Utilisation
+Fixer le téléphone (trépied) de côté ou en biais (30–45°), calibrer les 5 points une fois (mémorisé), puis lancer. Retirer les fléchettes en fin de tour.
+
+## Animation d'intro « GG Games »
+Pour l'afficher avant l'écran d'accueil : crée `gg-intro.js` définissant `window.ggIntro = (conteneur) => Promise` (résolue à la fin de l'animation), et ajoute `<script src="gg-intro.js"></script>` dans `index.html` avant le dernier `<script>`.
+
+## Afficheur ESP32 (plus tard)
+L'application émet des événements `flechettes` (`window.addEventListener('flechettes', e => …)` ou `window.onFlechettes`) pour piloter une matrice LED.

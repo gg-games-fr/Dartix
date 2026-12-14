@@ -1,0 +1,17 @@
+{
+  "name": "Dartix – Comptage automatique de fléchettes",
+  "short_name": "Dartix",
+  "description": "Comptage automatique des points de fléchettes avec la caméra du téléphone.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#07031a",
+  "theme_color": "#07031a",
+  "icons": [
+    {"src": "assets/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+    {"src": "assets/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"},
+    {"src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}
