@@ -4,7 +4,7 @@ Application web (HTML/JS, sans serveur) : la caméra du téléphone détecte les
 
 ## Mettre en ligne sur GitHub Pages
 1. Crée un dépôt GitHub (par ex. `dartix`), public.
-2. Envoie **tout le contenu de ce dossier** à la racine du dépôt (`index.html`, `sw.js`, `manifest.webmanifest`, `assets/`, `fonts/`) : bouton *Add file > Upload files*.
+2. Envoie **tout le contenu de ce dossier** à la racine du dépôt (tous les fichiers à plat (sans sous-dossiers)) : bouton *Add file > Upload files*.
 3. *Settings > Pages* : Source = `Deploy from a branch`, branche `main`, dossier `/ (root)`.
 4. Ouvre `https://TON-NOM.github.io/dartix/` sur le téléphone (https obligatoire pour la caméra).
 5. Menu du navigateur > « Ajouter à l'écran d'accueil » pour l'installer avec l'icône.
