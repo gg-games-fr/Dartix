@@ -185,10 +185,11 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <div class="row">
           <button id="zoomFit" class="btn green">🎯 Cadrer sur la cible</button>
           <button id="zoomReset" class="btn">Vue entière</button>
+          <button id="panMode" class="btn yellow" aria-pressed="false">✋ Déplacer l'image</button>
           <span class="dpad"><button id="panL" aria-label="Gauche">◀</button><button id="panU" aria-label="Haut">▲</button><button id="panD" aria-label="Bas">▼</button><button id="panR" aria-label="Droite">▶</button></span>
         </div>
         <div id="hwZoomRow" class="line" hidden><b>📷 Zoom caméra</b><input id="hwZoom" type="range" aria-label="Zoom de la caméra"><span id="hwZoomV" class="muted"></span></div>
-        <div class="muted">Pince à deux doigts pour zoomer et déplacer l'image (molette sur ordinateur). Place d'abord les 5 points au mieux, touche « Cadrer sur la cible », puis affine chaque point.</div>
+        <div class="muted">Le zoom se fait autour du point actif (touche d'abord la cible : le point se place là où tu touches). Pour décaler l'image, active « Déplacer l'image » et fais glisser un doigt, ou pince à deux doigts. Place les 5 points au mieux, touche « Cadrer sur la cible », puis affine chaque point.</div>
       </div>
       <div class="pts" id="ptBtns"></div>
       <div class="row" style="flex-wrap:nowrap;align-items:flex-start">
@@ -646,7 +647,7 @@ function allocProc(){
   P.pcv.width=P.w;P.pcv.height=P.h;P.pctx=P.pcv.getContext('2d',{willReadFrequently:true});
   P.dbgCv.width=P.w;P.dbgCv.height=P.h;P.dctx=P.dbgCv.getContext('2d');P.dimg=P.dctx.createImageData(P.w,P.h);
   const n=P.w*P.h;
-  for(const k of ['cur','prev','ref','g','t2','bin','tmp','dil'])P[k]=new Uint8Array(n);
+  for(const k of ['cur','prev','curA','prevA','ref','g','t2','bin','tmp','dil'])P[k]=new Uint8Array(n);
   P.labels=new Int32Array(n);P.stack=new Int32Array(n);P.idx=null;P.H=null;P.Hinv=null;
 }
 function grab(into){P.pctx.drawImage(src.el,view.x*src.w,view.y*src.h,view.w*src.w,view.h*src.h,0,0,P.w,P.h);const d=P.pctx.getImageData(0,0,P.w,P.h).data;grayBlur(d,P.w,P.h,into,P.g,P.t2);}
@@ -663,6 +664,49 @@ function computeH(){
 }
 function loadCal(){try{return JSON.parse(localStorage.getItem('fl_cal')||'null');}catch(e){return null;}}
 function saveCal(){try{localStorage.setItem('fl_cal',JSON.stringify({pts:cal.pts,aspect:src.w/src.h,view:{x:view.x,y:view.y,w:view.w},hz:src.hz?src.hz.val:null}));}catch(e){}}
+/* ---------- Stabilisation : suit le léger déplacement du téléphone ---------- */
+function buildSamples(){
+  const n=P.idx.length,step=Math.max(1,Math.floor(n/2500)),m=Math.floor(n/step);
+  P.sxs=new Int16Array(m);P.sys=new Int16Array(m);P.sri=new Int32Array(m);
+  for(let k=0;k<m;k++){const i=P.idx[k*step];P.sri[k]=i;P.sxs[k]=i%P.w;P.sys[k]=(i-P.sxs[k])/P.w;}
+}
+function sadShift(cur,ref,dx,dy){
+  const W=P.w,H=P.h,xs=P.sxs,ys=P.sys,ri=P.sri,n=xs.length;let s1=0,s2=0,c=0;
+  for(let k=0;k<n;k++){
+    const x=xs[k]+dx,y=ys[k]+dy;if(x<0||y<0||x>=W||y>=H)continue;
+    const d=cur[y*W+x]-ref[ri[k]];s1+=d;s2+=d*d;c++;
+  }
+  return c<n*0.6?1e18:(s2-s1*s1/c)/c;
+}
+const SHIFT_MAX=26;
+function trackShift(cur,ref,full){
+  if(!P.sxs||!P.sxs.length)return;
+  let cx=det.sx,cy=det.sy,R=full?12:3;
+  if(full){const c0=sadShift(cur,ref,0,0);let b=c0,bx=0,by=0;
+    for(let dy=-SHIFT_MAX;dy<=SHIFT_MAX;dy+=3)for(let dx=-SHIFT_MAX;dx<=SHIFT_MAX;dx+=3){const v=sadShift(cur,ref,dx,dy);if(v<b){b=v;bx=dx;by=dy;}}
+    cx=bx;cy=by;R=3;}
+  for(let it=0;it<8;it++){
+    let b=sadShift(cur,ref,cx,cy),nx=cx,ny=cy;
+    for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){
+      const X=cx+dx,Y=cy+dy;if(Math.abs(X)>SHIFT_MAX||Math.abs(Y)>SHIFT_MAX||(!dx&&!dy))continue;
+      const v=sadShift(cur,ref,X,Y);if(v<b){b=v;nx=X;ny=Y;}
+    }
+    if(nx===cx&&ny===cy)break;cx=nx;cy=ny;if(full&&it===0)R=3;
+  }
+  det.sx=cx;det.sy=cy;
+}
+// dst(p)=src(p+s) dans la zone utile ; hors image : on recopie la référence (aucune différence)
+function shiftInto(srcA,dst,sx,sy){
+  const W=P.w,H=P.h,bx=P.bx;
+  for(let y=bx[1];y<bx[3];y++){const row=y*W,yy=y+sy;
+    for(let x=bx[0];x<bx[2];x++){const xx=x+sx;dst[row+x]=(xx<0||yy<0||xx>=W||yy>=H)?P.ref[row+x]:srcA[yy*W+xx];}}
+}
+function stabilize(full){
+  if(src.type!=='camera'||!P.idx)return;
+  trackShift(P.cur,P.ref,full);
+  shiftInto(P.cur,P.curA,det.sx,det.sy);
+}
+const curF=()=>src.type==='camera'?P.curA:P.cur;
 function prepareDetector(){
   const bxC=bboxOfCircle(P.H,190,P.w,P.h);
   P.idx=buildMask(P.w,P.h,P.Hinv,P.H,185,bxC);           // mouvement + luminosité
@@ -672,6 +716,7 @@ function prepareDetector(){
   buildMask(P.w,P.h,P.Hinv,P.H,175,bxC).forEach(i=>{P.core[i]=1;});
   P.area=polyArea(P.H,170);P.minA=Math.max(10,0.0006*P.area);P.maxA=Math.max(0.16*P.area,0.012*P.w*P.h);
   P.bin.fill(0);P.dil.fill(0);P.tmp.fill(0);
+  buildSamples();
 }
 const PT_TXT=[
  'Point 1 : entre le <b>20</b> et le <b>1</b>, sur le fil extérieur du double (le bord de la cible, en haut).',
@@ -703,7 +748,7 @@ function renderCalibUI(){
 
 /* ---------- État du jeu ---------- */
 let g=null,screen='setup';
-const det={awaiting:'dart',switched:false,skip:false,had:false,lastMotion:0,mode:'idle',last:null,big:0,noise:0,rebase:0};
+const det={sx:0,sy:0,movingSince:0,awaiting:'dart',switched:false,skip:false,had:false,lastMotion:0,mode:'idle',last:null,big:0,noise:0,rebase:0};
 const undoStack=[];
 const pushUndo=()=>{undoStack.push(JSON.stringify(g));if(undoStack.length>60)undoStack.shift();};
 function startGame(){
@@ -748,12 +793,12 @@ function onNext(){
   const pending=g.onBoard>0&&src.type==='camera'&&!det.switched&&det.awaiting==='clear'||(!g.turnEnded&&g.onBoard>0&&src.type==='camera');
   pushUndo();
   if(!g.turnEnded&&g.turnDarts.length){g.turnEnded=true;say(`Total ${turnTotal(g)}`);emit('turnEnd',{player:g.players[g.cur].name,total:turnTotal(g),remaining:g.players[g.cur].remaining});}
-  if(src.type==='camera')grab(P.cur);
+  if(src.type==='camera'){grab(P.cur);stabilize();}
   switchPlayer(pending,true);
-  if(src.type==='camera')P.ref.set(P.cur);
+  if(src.type==='camera')P.ref.set(curF());
 }
 function onClearDetected(){
-  P.ref.set(P.cur);
+  P.ref.set(curF());
   if(det.switched){det.awaiting='dart';det.switched=false;render();return;}
   if(g.turnEnded&&!g.over)switchPlayer(false,true);else det.awaiting='dart';
 }
@@ -776,17 +821,18 @@ function editDart(i,d){
 
 /* ---------- Détection ---------- */
 function handleSettled(){
-  if(det.skip){P.ref.set(P.cur);det.skip=false;toast('Image de référence mise à jour');return;}
-  const res=detectDart({cur:P.cur,ref:P.ref,idx:P.idx,idxA:P.idxA,core:P.core,bx:P.bx,W:P.w,H:P.h,T:THR[cfg.sens-1],minA:P.minA,maxA:P.maxA,mode:cfg.mode,bufs:P});
+  if(det.skip){P.ref.set(curF());det.skip=false;toast('Image de référence mise à jour');return;}
+  const C=curF();
+  const res=detectDart({cur:C,ref:P.ref,idx:P.idx,idxA:P.idxA,core:P.core,bx:P.bx,W:P.w,H:P.h,T:THR[cfg.sens-1],minA:P.minA,maxA:P.maxA,mode:cfg.mode,bufs:P});
   det.last=res;
   if(cfg.debug)paintDebug();
   if(!g||g.over)return;
   if(det.awaiting==='clear'){if(res.status!=='none'){det.big=0;onClearDetected();}return;}
   if(g.turnEnded)return;
-  if(res.status==='none'){P.ref.set(P.cur);toast("Aucune fléchette détectée. Utilise « + Fléchette » si elle est bien plantée.");return;}
+  if(res.status==='none'){P.ref.set(C);toast("Aucune fléchette détectée. Utilise « + Fléchette » si elle est bien plantée.");return;}
   if(res.status==='big'){
     det.big++;
-    if(det.big>=2){P.ref.set(P.cur);det.big=0;det.rebase++;toast(det.rebase>=2?"Image instable : fixe le téléphone (trépied) et recalibre si la grille ne colle plus":"Image de référence mise à jour automatiquement : relance ta fléchette si besoin");}
+    if(det.big>=2){stabilize(true);P.ref.set(curF());det.big=0;det.rebase++;toast(det.rebase>=2?"Image instable : fixe le téléphone (trépied) et recalibre si la grille ne colle plus":"Image de référence mise à jour automatiquement : relance ta fléchette si besoin");}
     else toast('Grosse variation (main devant la cible ? lumière ?)');
     return;
   }
@@ -795,11 +841,11 @@ function handleSettled(){
   det.lastRaw=res.tip;
   const fx=res.tip[0]+0.5+cfg.tipDx,fy=res.tip[1]+0.5+cfg.tipDy;det.lastFix=[fx,fy];
   const [X,Y]=applyH(P.Hinv,fx,fy),s=scoreFromBoard(X,Y);
-  P.ref.set(P.cur);
+  P.ref.set(C);
   registerDart({num:s.num,mult:s.mult,bx:X,by:Y,onBoard:true});
 }
 function paintDebug(){
-  diffBin(P.cur,P.ref,P.idx,THR[cfg.sens-1],P.bin,P.idxA);
+  diffBin(curF(),P.ref,P.idx,THR[cfg.sens-1],P.bin,P.idxA);
   const d=P.dimg.data;d.fill(0);
   for(let k=0;k<P.idxA.length;k++){const i=P.idxA[k];if(P.bin[i]){const j=i*4;d[j]=255;d[j+1]=40;d[j+2]=40;d[j+3]=170;}}
   P.dctx.putImageData(P.dimg,0,0);
@@ -808,14 +854,16 @@ function tick(){
   if(screen!=='game'||src.type!=='camera'||!P.idx||!g)return;
   if(video.readyState<2)return;
   grab(P.cur);
+  stabilize(false);
   const now=performance.now();
-  const fr=motionFrac(P.cur,P.prev,P.idx,22),thr=Math.max(0.0025,det.noise*3+0.0015);
+  const fr=motionFrac(P.curA,P.prevA,P.idx,22),thr=Math.max(0.0025,det.noise*3+0.0015);
   if(fr>thr){det.lastMotion=now;det.had=true;}
   else if(fr<0.02)det.noise=det.noise*0.97+fr*0.03;   // niveau de bruit de la caméra (faible lumière)
   det.mode=(now-det.lastMotion<650&&det.had)?'moving':'idle';
+  if(det.mode==='moving'){if(!det.movingSince)det.movingSince=now;}else det.movingSince=0;
   const need=det.awaiting==='clear'?1400:650;
   if(det.had&&now-det.lastMotion>need){det.had=false;if(!g.over)handleSettled();}
-  P.prev.set(P.cur);
+  P.prevA.set(P.curA);
   if(cfg.debug)paintDebug();
   renderStatus();
 }
@@ -828,7 +876,7 @@ function renderStatus(){
   let c='',m='',s='';
   if(g.over){c='off';m='PARTIE TERMINÉE';}
   else if(det.awaiting==='clear'){c='cl';m='RETIRE LES FLÈCHETTES';s='Dartix attend une cible vide';}
-  else if(det.mode==='moving'){c='mv';m='MOUVEMENT…';s='Analyse en cours';}
+  else if(det.mode==='moving'){c='mv';m='MOUVEMENT…';s=(det.movingSince&&performance.now()-det.movingSince>5000)?'Image instable : fixe le téléphone, évite les reflets':'Analyse en cours';}
   else if(src.type==='photo'){m='MODE PHOTO';s='Charge la photo suivante ou touche la cible';}
   else{m=`<i>${nm}</i> À TOI`;s='LANCE TES FLÈCHETTES';}
   b.className='banner '+c;
@@ -937,7 +985,8 @@ function frame(ts){
   requestAnimationFrame(frame);
   if(!src.el||screen==='setup'||ts-lastDraw<33)return;lastDraw=ts;
   if(!cw)layoutStage();
-  try{sctx.drawImage(src.el,view.x*src.w,view.y*src.h,view.w*src.w,view.h*src.h,0,0,cw,ch);}catch(e){return;}
+  const stab=screen==='game'&&src.type==='camera'&&P.w?view.w*src.w/P.w:0;
+  try{sctx.drawImage(src.el,view.x*src.w+(stab?det.sx*stab:0),view.y*src.h+(stab?det.sy*stab:0),view.w*src.w,view.h*src.h,0,0,cw,ch);}catch(e){return;}
   const k=cw/P.w;
   if(screen==='calib'){computeH();drawBoard(k,true);drawHandles();drawLoupe();}
   else{
@@ -964,9 +1013,10 @@ stage.addEventListener('pointerdown',e=>{
   ptrs.set(e.pointerId,{x:e.clientX,y:e.clientY});
   if(screen==='calib'&&ptrs.size===2){
     if(drag&&drag.orig){cal.pts[drag.i]=drag.orig;}
-    drag=null;pinchStart();e.preventDefault();return;
+    drag=null;panning=null;pinchStart();e.preventDefault();return;
   }
   if(ptrs.size>1)return;
+  if(screen==='calib'&&panMode){panning={x:e.clientX,y:e.clientY};try{stage.setPointerCapture(e.pointerId);}catch(_){}e.preventDefault();return;}
   const {nx,ny,r}=evN(e);
   if(screen==='calib'){
     let best=-1,bd=34;
@@ -988,9 +1038,10 @@ stage.addEventListener('pointermove',e=>{
     const w=Math.min(1,Math.max(MINW,pinch.w0*pinch.d0/d));
     setView(pinch.sx-mx*w,pinch.sy-my*w,w);e.preventDefault();return;
   }
+  if(panning){const r=stage.getBoundingClientRect();setView(view.x-(e.clientX-panning.x)/r.width*view.w,view.y-(e.clientY-panning.y)/r.height*view.w,view.w);panning={x:e.clientX,y:e.clientY};e.preventDefault();return;}
   if(!drag)return;const {nx,ny}=evN(e);cal.pts[drag.i]=[nx,ny];
 });
-const endDrag=e=>{if(e&&e.pointerId!==undefined)ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size||(e&&drag&&e.pointerId!==undefined))drag=null;};
+const endDrag=e=>{panning=null;if(e&&e.pointerId!==undefined)ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null;if(!ptrs.size||(e&&drag&&e.pointerId!==undefined))drag=null;};
 stage.addEventListener('pointerup',endDrag);stage.addEventListener('pointercancel',endDrag);
 stage.addEventListener('wheel',e=>{
   if(screen!=='calib')return;e.preventDefault();
@@ -998,7 +1049,14 @@ stage.addEventListener('wheel',e=>{
   const w=Math.min(1,Math.max(MINW,view.w*(e.deltaY>0?1.15:1/1.15))),sx=view.x+mx*view.w,sy=view.y+my*view.h;
   setView(sx-mx*w,sy-my*w,w);
 },{passive:false});
-$('#zoom').addEventListener('input',e=>{const w=1/(+e.target.value),cx=view.x+view.w/2,cy=view.y+view.h/2;setView(cx-w/2,cy-w/2,w);});
+$('#zoom').addEventListener('input',e=>{
+  const w=Math.min(1,Math.max(MINW,1/(+e.target.value)));
+  let [ax,ay]=cal.pts[cal.active]||[.5,.5];if(ax<0||ax>1||ay<0||ay>1){ax=.5;ay=.5;}
+  const sx=view.x+ax*view.w,sy=view.y+ay*view.h;
+  setView(sx-ax*w,sy-ay*w,w);
+});
+let panMode=false,panning=null;
+$('#panMode').addEventListener('click',()=>{panMode=!panMode;const b=$('#panMode');b.setAttribute('aria-pressed',panMode);b.classList.toggle('solid',panMode);b.textContent=panMode?"✋ Glisse l'image…":"✋ Déplacer l'image";});
 $('#zoomFit').addEventListener('click',fitTarget);
 $('#zoomReset').addEventListener('click',()=>setView(0,0,1));
 [['panL',-1,0],['panR',1,0],['panU',0,-1],['panD',0,1]].forEach(([id,dx,dy])=>$('#'+id).addEventListener('click',()=>setView(view.x+dx*view.w*0.2,view.y+dy*view.w*0.2,view.w)));
@@ -1032,7 +1090,7 @@ function enterCalib(){
 function validateCalib(){
   allocProc();
   if(!computeH()){toast('Calibration impossible : les points sont mal placés');return;}
-  prepareDetector();grab(P.ref);P.prev.set(P.ref);P.cur.set(P.ref);
+  prepareDetector();grab(P.ref);P.prev.set(P.ref);P.cur.set(P.ref);P.curA.set(P.ref);P.prevA.set(P.ref);det.sx=0;det.sy=0;det.movingSince=0;
   if(src.type==='camera')saveCal();
   if(!g)startGame();
   det.had=false;det.big=0;
@@ -1099,7 +1157,7 @@ $('#btnTip').addEventListener('click',()=>{
   toast('Pointe étalonnée : retire la fléchette et continue');
 });
 $('#btnTipReset').addEventListener('click',()=>{cfg.tipDx=0;cfg.tipDy=0;saveCfg();tipInfo();toast('Décalage remis à zéro');});
-$('#btnRef').addEventListener('click',()=>{if(src.type==='camera')grab(P.cur);P.ref.set(P.cur);det.had=false;det.big=0;toast('Image de référence mise à jour');});
+$('#btnRef').addEventListener('click',()=>{if(src.type==='camera'){grab(P.cur);stabilize(true);}P.ref.set(curF());det.had=false;det.big=0;toast('Image de référence mise à jour');});
 $('#btnRecal').addEventListener('click',()=>{$('#menu').hidden=true;if(src.type==='camera')calNote='';show('calib');renderCalibUI();});
 let newArm=0;
 $('#btnNew').addEventListener('click',()=>{
@@ -1149,7 +1207,7 @@ $('#kpClose').addEventListener('click',()=>{$('#kp').hidden=true;});
 $('#kp').addEventListener('click',e=>{if(e.target.id==='kp')$('#kp').hidden=true;});
 
 /* ---------- Fin de partie ---------- */
-$('#winRematch').addEventListener('click',()=>{$('#win').hidden=true;startGame();if(src.type==='camera'){grab(P.cur);P.ref.set(P.cur);}render();});
+$('#winRematch').addEventListener('click',()=>{$('#win').hidden=true;startGame();if(src.type==='camera'){grab(P.cur);stabilize(true);P.ref.set(curF());}render();});
 $('#winNew').addEventListener('click',newGameFlow);
 $('#winUndo').addEventListener('click',undo);
 
@@ -1177,7 +1235,7 @@ syncSettingsUI();renderSetup();show('setup');
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 
 // accès pour les tests automatisés
-window.__fl={view,setView,fitTarget,get g(){return g;},get P(){return P;},get det(){return det;},cal,cfg,handleSettled,registerDart,get src(){return src;}};
+window.__fl={trackShift,stabilize,shiftInto,curF,view,setView,fitTarget,get g(){return g;},get P(){return P;},get det(){return det;},cal,cfg,handleSettled,registerDart,get src(){return src;}};
 })();
 
 </script>

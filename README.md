@@ -25,3 +25,7 @@ L'application émet des événements `flechettes` (`window.addEventListener('fle
 - Calibration : zoom (pince, molette, curseur), « Cadrer sur la cible », flèches de déplacement, zoom caméra matériel si le téléphone le permet.
 - Caméra en 1920×1080 si possible ; la détection travaille sur la zone zoomée.
 - Détection : seuil de mouvement adaptatif au bruit (faible lumière), image de référence remise à jour automatiquement après 2 grosses variations.
+
+## Version 4
+- Calibration : le zoom se fait autour du point actif ; bouton « Déplacer l'image » pour décaler la vue au doigt (ou pince à deux doigts, flèches).
+- Stabilisation : l'application suit les petits déplacements du téléphone (jusqu'à environ 4 % de l'image) et les compense avant de chercher les fléchettes.
