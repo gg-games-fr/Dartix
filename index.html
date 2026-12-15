@@ -1059,7 +1059,13 @@ let panMode=false,panning=null;
 $('#panMode').addEventListener('click',()=>{panMode=!panMode;const b=$('#panMode');b.setAttribute('aria-pressed',panMode);b.classList.toggle('solid',panMode);b.textContent=panMode?"✋ Glisse l'image…":"✋ Déplacer l'image";});
 $('#zoomFit').addEventListener('click',fitTarget);
 $('#zoomReset').addEventListener('click',()=>setView(0,0,1));
-[['panL',-1,0],['panR',1,0],['panU',0,-1],['panD',0,1]].forEach(([id,dx,dy])=>$('#'+id).addEventListener('click',()=>setView(view.x+dx*view.w*0.2,view.y+dy*view.w*0.2,view.w)));
+[['panL',-1,0],['panR',1,0],['panU',0,-1],['panD',0,1]].forEach(([id,dx,dy])=>{
+  const el=$('#'+id),step=()=>setView(view.x+dx*view.w*0.02,view.y+dy*view.w*0.02,view.w);   // 2 % de la vue par appui : pas fin
+  let t1=0,t2=0;const stop=()=>{clearTimeout(t1);clearInterval(t2);};
+  el.addEventListener('pointerdown',e=>{e.preventDefault();step();stop();t1=setTimeout(()=>{t2=setInterval(step,50);},400);});   // maintenir = déplacement continu
+  ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,stop));
+  el.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();step();}});
+});
 $('#hwZoom').addEventListener('input',e=>{$('#hwZoomV').textContent=(+e.target.value).toFixed(1)+'×';});
 $('#hwZoom').addEventListener('change',async e=>{
   if(!src.hz)return;const v=+e.target.value;

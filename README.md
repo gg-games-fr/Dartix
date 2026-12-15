@@ -29,3 +29,6 @@ L'application émet des événements `flechettes` (`window.addEventListener('fle
 ## Version 4
 - Calibration : le zoom se fait autour du point actif ; bouton « Déplacer l'image » pour décaler la vue au doigt (ou pince à deux doigts, flèches).
 - Stabilisation : l'application suit les petits déplacements du téléphone (jusqu'à environ 4 % de l'image) et les compense avant de chercher les fléchettes.
+
+## Version 5
+- Flèches de déplacement plus fines (2 % de la vue par appui, maintien = déplacement continu).
