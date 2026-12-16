@@ -122,6 +122,10 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <button class="btn" id="centerView" style="padding:6px 10px">Recentrer</button>
           <span class="dpad" style="margin:0"><button id="panL" aria-label="Gauche">◀</button><button id="panU" aria-label="Haut">▲</button><button id="panD" aria-label="Bas">▼</button><button id="panR" aria-label="Droite">▶</button></span>
     </div>
+    <label id="gameZoomRow" class="row" hidden style="margin:8px 0">Zoom
+      <input id="gameZoom" type="range" min="1" max="3" step=".05" value="1" style="flex:1;min-width:80px">
+      <output id="gameZoomValue">1×</output>
+    </label>
     <div id="banner" class="banner" aria-live="polite"><div class="m" id="bannerMain"></div><div class="s" id="bannerSub"></div></div>
   </div>
 
@@ -155,7 +159,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnCam" class="btn big green solid">📷 Caméra · Auto</button>
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
-      <p class="muted">V13 · Cible vide, téléphone vertical, 20 en haut. La caméra cherche les anneaux automatiquement.</p>
+      <p class="muted">V14 · Cible vide, téléphone vertical, 20 en haut. La caméra cherche les anneaux automatiquement.</p>
       <input id="filePhoto" type="file" accept="image/*" hidden>
       <div id="camErr" class="muted" style="color:var(--rd)" hidden></div>
       <div class="muted">La caméra demande une page en <b>https</b> (GitHub Pages par exemple). Le mode photo permet d'essayer avec des photos de ta cible prises sans bouger le téléphone.</div>
@@ -289,6 +293,14 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
 </div>
 
 <!-- Menu / réglages -->
+<div id="centralCheck" class="modal" role="dialog" aria-modal="true" aria-label="Confirmer le score" hidden>
+  <div class="sheet stack" style="--c:var(--cy)">
+    <h3>Quel score au centre ?</h3>
+    <canvas id="closeup" width="420" height="300" style="width:100%;max-height:36vh;object-fit:contain"></canvas>
+    <div class="row"><button id="c25" class="btn big green">25</button><button id="c50" class="btn big red">50</button></div>
+    <div class="row"><button id="cOther" class="btn">Autre score</button><button id="cCancel" class="btn">Ignorer</button></div>
+  </div>
+</div>
 <div id="menu" class="modal" hidden>
   <div class="sheet" style="--c:var(--rd)">
     <div class="sheet-h"><b>Menu</b><button id="menuClose" class="iconbtn" aria-label="Fermer">✕</button></div>
@@ -296,7 +308,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <h3>Détection</h3>
       <div class="line"><span>Sensibilité <b id="sensV"></b></span><input id="sens" type="range" min="1" max="5" step="1"></div>
       <div class="line"><span>Pointe de la fléchette</span>
-        <select id="tipMode"><option value="auto">Auto</option><option value="bas">Extrémité basse</option><option value="haut">Extrémité haute</option><option value="gauche">Extrémité gauche</option><option value="droite">Extrémité droite (vue de côté · v13)</option><option value="centre">Centre de la forme</option></select></div>
+        <select id="tipMode"><option value="auto">Auto</option><option value="bas">Extrémité basse</option><option value="haut">Extrémité haute</option><option value="gauche">Extrémité gauche</option><option value="droite">Extrémité droite (vue de côté · v14)</option><option value="centre">Centre de la forme</option></select></div>
       <div class="stack" style="gap:6px;border:1px dashed var(--line);border-radius:12px;padding:10px">
         <b style="font-size:13px">Étalonner la pointe</b>
         <span class="muted">Si les fléchettes sont comptées trop près d'un côté (la pointe fine est parfois invisible) : lance une fléchette dans le 50 (la bulle), attends la détection, puis touche le bouton.</span>
@@ -685,6 +697,32 @@ function sideTip(cur,ref,W,H,bx,delta){
  return [end,m*end+b,m,b,best];
 }
 
+// Mesurer la partie fine sur les pixels avant le flou. Une extrémité
+// épaisse, un signal discontinu ou une ombre prolongée restent ambigus.
+function clearPoint(im,ref,W,H,line,delta){
+ if(!line)return false;
+ const [x,y,m,b,votes]=line;
+ if(votes<25||x<14||x>=W-9||y<16||y>=H-16)return false;
+ let thin=0,tail=0;
+ for(let dx=-11;dx<=7;dx++){
+   const u=Math.round(x)+dx,v=Math.round(m*u+b);
+   let count=0;
+   for(let dy=-6;dy<=6;dy++){
+     const k=(v+dy)*W+u;
+     if(im[k]<100&&ref[k]+delta-im[k]>22)count++;
+   }
+   if(dx<=0&&count>=2&&count<=6)thin++;
+   if(dx>=3&&count>=2)tail++;
+ }
+ return thin>=8&&tail<=1;
+}
+function safeCenter(x,y){
+ const r=Math.hypot(x,y);
+ if(Math.min(Math.abs(r-RING.bull),Math.abs(r-RING.outer))<1.6)return false;
+ if(r<=RING.outer)return true;
+ const a=Math.atan2(x,-y),step=Math.PI/10;
+ return r*Math.abs(Math.sin(a-Math.round((a-step/2)/step)*step-step/2))>=1.8;
+}
 function detectDart(o){
   const {cur,ref,idx,idxA,core,bx,W,H,T,minA,maxA,mode,bufs}=o;
   let tol=null;
@@ -699,7 +737,7 @@ function detectDart(o){
     if(o.lateral&&mode==='droite'&&d.cnt>minA*2){
       const line=sideTip(cur,ref,W,H,bx,d.delta);
       if(line&&line[4]>=35&&core&&core[Math.round(line[1])*W+line[0]])
-        return {status:'dart',tip:line.slice(0,2),side:true,area:d.cnt,diff:d};
+        return {status:'dart',tip:line.slice(0,2),side:true,line,area:d.cnt,diff:d};
     }
     return {status:'none',diff:d};
   }
@@ -708,7 +746,7 @@ function detectDart(o){
   if(mode==='droite'){
     const line=sideTip(cur,ref,W,H,bx,d.delta);
     if(line&&(!core||core[Math.round(line[1])*W+line[0]]))
-      return {status:'dart',tip:line.slice(0,2),side:true,area:top.pix.length,diff:d};
+      return {status:'dart',tip:line.slice(0,2),side:true,line,area:top.pix.length,diff:d};
   }
   let band=null;   // la croissance (seuil bas, sans tolérance) reste dans une bande de 8 px autour de la forme : récupère la pointe fine sans suivre les fils
   if(bufs.band){bufs.bin2.fill(0);for(let i=0;i<top.pix.length;i++)bufs.bin2[top.pix[i]]=1;dilate(bufs.bin2,W,H,Math.min(16,Math.round(6*(bufs.zs||1))),bufs.tmp,bufs.band,bx);band=bufs.band;}
@@ -872,7 +910,7 @@ function allocProc(){
   P.pcv.width=P.w;P.pcv.height=P.h;P.pctx=P.pcv.getContext('2d',{willReadFrequently:true});
   P.dbgCv.width=P.w;P.dbgCv.height=P.h;P.dctx=P.dbgCv.getContext('2d');P.dimg=P.dctx.createImageData(P.w,P.h);
   const n=P.w*P.h;
-  for(const k of ['cur','prev','curA','prevA','ref','g','t2','bin','tmp','dil','lo','hi','tl','th','bin2','band'])P[k]=new Uint8Array(n);
+  for(const k of ['detail','detailRef','cur','prev','curA','prevA','ref','g','t2','bin','tmp','dil','lo','hi','tl','th','bin2','band'])P[k]=new Uint8Array(n);
   P.exc=new Int16Array(n);P.tolR=2;P.zs=1;
   P.labels=new Int32Array(n);P.stack=new Int32Array(n);P.idx=null;P.H=null;P.Hinv=null;
 }
@@ -989,12 +1027,18 @@ function startGame(){
   emit('gameStart',{start:cfg.start,doubleOut:cfg.doubleOut,players:cfg.names});
   say(`Partie de ${cfg.start}. ${g.players[0].name}, à toi.`);
 }
+function rememberFrame(frame,detailReady=false){
+  P.ref.set(frame);
+  if(!det.automatic)return;
+  if(detailReady)P.detailRef.set(P.detail);
+  else shiftInto(P.g,P.detailRef,det.sx,det.sy);
+}
 function registerDart(d){
   if(!g||g.over)return;
   if(g.turnEnded){toast('Tour terminé : retire les fléchettes');return;}
   if(d.manual&&src.type==='camera'){
     grab(P.cur);stabilize(true);
-    P.ref.set(curF());P.prevA.set(curF());recRef();
+    rememberFrame(curF());P.prevA.set(curF());recRef();
     det.had=false;det.pending=null;det.skip=false;
   }
   pushUndo();
@@ -1034,11 +1078,11 @@ function onNext(){
   if(!g.turnEnded&&g.turnDarts.length){g.turnEnded=true;say(`Total ${turnTotal(g)}`);emit('turnEnd',{player:g.players[g.cur].name,total:turnTotal(g),remaining:g.players[g.cur].remaining});}
   if(src.type==='camera'){grab(P.cur);stabilize();}
   switchPlayer(pending,true);
-  if(src.type==='camera')P.ref.set(curF());
+  if(src.type==='camera')rememberFrame(curF());
   recRef();
 }
 function onClearDetected(){
-  P.ref.set(curF());recRef();
+  rememberFrame(curF());recRef();
   if(det.switched){det.awaiting='dart';det.switched=false;render();return;}
   if(g.turnEnded&&!g.over)switchPlayer(false,true);else det.awaiting='dart';
 }
@@ -1066,9 +1110,16 @@ function editDart(i,d){
 function handleSettled(){
   const pending=det.pending;
   det.pending=null;
-  if(det.skip){P.ref.set(curF());det.skip=false;toast('Image de référence mise à jour');return;}
+  if(det.automatic)shiftInto(P.g,P.detail,det.sx,det.sy);
+  if(det.skip){rememberFrame(curF());det.skip=false;toast('Image de référence mise à jour');return;}
   const C=curF();
   const res=detectDart({lateral:det.automatic,camDir:P.camDir,cur:C,ref:P.ref,idx:P.idx,idxA:P.idxA,core:P.core,bx:P.bx,W:P.w,H:P.h,T:THR[cfg.sens-1],minA:P.minA,maxA:P.maxA,mode:cfg.mode,bufs:P});
+  if(det.automatic&&det.awaiting==='dart'&&cfg.mode==='droite'&&res.status!=='big'){
+    const [l,t,r,b]=P.bx;
+    const box=bboxOfCircle(P.H,190,P.w,P.h);
+    const line=sideTip(P.detail,P.detailRef,P.w,P.h,[l,Math.max(t,box[1]-45),r,Math.min(b,box[3]+45)],res.diff.delta);
+    res.fine=line;
+  }
   det.last=res;
   if(det.automatic&&det.awaiting==='dart'&&res.status==='dart'){
     // Un retrait éclaircit la cible. Une variation ambiguë exige une vérification.
@@ -1078,7 +1129,7 @@ function handleSettled(){
       if(diff>35)lighter++;else if(diff< -35)darker++;
     }
     if(lighter>darker){
-      P.ref.set(C);recRef();toast('Retrait ou mouvement ambigu. Vérifie le score.',3500);return;
+      rememberFrame(C,true);recRef();toast('Retrait ou mouvement ambigu. Vérifie le score.',3500);return;
     }
   }
   if(cfg.debug)paintDebug();
@@ -1094,11 +1145,11 @@ function handleSettled(){
     return;
   }
   if(g.turnEnded)return;
-  if(res.status==='none'){P.ref.set(C);recRef();toast("Aucune fléchette détectée. Utilise « + Fléchette » si elle est bien plantée.");return;}
+  if(res.status==='none'){rememberFrame(C,true);recRef();toast("Aucune fléchette détectée. Utilise « + Fléchette » si elle est bien plantée.");return;}
   if(res.status==='big'){
     if(det.automatic){beginSearch();return;}
     det.big++;
-    if(det.big>=2){stabilize(true);P.ref.set(curF());det.big=0;det.rebase++;toast(det.rebase>=2?"Image instable : fixe le téléphone (trépied) et recalibre si la grille ne colle plus":"Image de référence mise à jour automatiquement : relance ta fléchette si besoin");}
+    if(det.big>=2){stabilize(true);rememberFrame(curF());det.big=0;det.rebase++;toast(det.rebase>=2?"Image instable : fixe le téléphone (trépied) et recalibre si la grille ne colle plus":"Image de référence mise à jour automatiquement : relance ta fléchette si besoin");}
     else toast('Grosse variation (main devant la cible ? lumière ?)');
     return;
   }
@@ -1106,28 +1157,33 @@ function handleSettled(){
   det.big=0;
   const [x,y]=applyH(P.Hinv,res.tip[0]+0.5+cfg.tipDx,res.tip[1]+0.5+cfg.tipDy);
   const score=scoreFromBoard(x,y);
+  const central=det.automatic&&score.r<2*RING.outer;
+  const fine=res.fine;
+  const precise=central&&safeCenter(x,y)&&res.side&&fine&&
+    Math.hypot(fine[0]-res.tip[0],fine[1]-res.tip[1])<=2.5&&
+    clearPoint(P.detail,P.detailRef,P.w,P.h,fine,res.diff.delta);
   // Deux observations espacées, dans la même zone et à moins de 4 mm.
   if(!pending||pending.clear){
-    det.pending={x,y,score,time:performance.now(),frame:video.currentTime};
+    det.pending={x,y,score,precise,central,time:performance.now(),frame:video.currentTime};
     det.had=true;
     return;
   }
-  if(!Number.isFinite(x+y+pending.x+pending.y)||Math.hypot(x-pending.x,y-pending.y)>4||
-     score.num!==pending.score.num||score.mult!==pending.score.mult){
-    P.ref.set(C);recRef();
-    toast('Impact incertain. Vérifie la cible et saisis le score avec + Fléchette.',4500);
+  const gap=Math.hypot(x-pending.x,y-pending.y);
+  const agree=Number.isFinite(gap)&&score.num===pending.score.num&&score.mult===pending.score.mult;
+  if((central||pending.central)&&!(agree&&precise&&pending.precise&&gap<=1.8)){
+    rememberFrame(C,true);
+    checkCenter();
     return;
   }
-  // Près du centre, la largeur d’une case approche la marge entre images.
-  if(det.automatic&&score.r<2*RING.outer){
-    P.ref.set(C);recRef();
-    toast('Zone centrale incertaine. Saisis le score avec + Fléchette.',5000);
+  if(!agree||gap>4||(det.automatic&&(!res.side||!fine||Math.abs(res.tip[1]-(fine[2]*res.tip[0]+fine[3]))>8))){
+    rememberFrame(C,true);
+    toast('Impact incertain. Vérifie la cible et saisis le score avec + Fléchette.',4500);
     return;
   }
   det.lastRaw=res.tip;
   const fx=res.tip[0]+0.5+cfg.tipDx,fy=res.tip[1]+0.5+cfg.tipDy;det.lastFix=[fx,fy];
   const X=x,Y=y,s=score;
-  P.ref.set(C);
+  rememberFrame(C,true);
   let rid;
   if(cfg.rec){const after=recShot();rid=recAdd({before:rec.ref,after,det:{raw:res.tip,fix:[fx,fy],shift:[det.sx,det.sy],status:res.status},detected:{num:s.num,mult:s.mult}});rec.ref=after;}
   registerDart({num:s.num,mult:s.mult,bx:X,by:Y,onBoard:true,rec:rid});
@@ -1151,6 +1207,7 @@ function aligned(){
   return pairs>=25;
 }
 function tick(){
+  if(det.confirming)return;
   if(screen!=='game'||src.type!=='camera'||!P.idx||!g)return;
   if(video.readyState<2)return;
   grab(P.cur);
@@ -1291,31 +1348,43 @@ function drawDarts(k){
   });
 }
 // Décaler uniquement le cadrage affiché en jeu, jamais la référence de détection.
-let lastDraw=0,displayX=0,displayY=0;
+let lastDraw=0,displayX=0,displayY=0,displayZoom=1;
+function setDisplayZoom(z){
+  const [l,t,r,b]=bboxOfCircle(P.H,170,P.w,P.h);
+  const fit=.84/Math.max((r-l)/P.w,(b-t)/P.h);
+  displayZoom=Math.max(1,Math.min(3,z||Math.floor(fit*20)/20));
+  displayX=(l+r)/(2*P.w)-.5/displayZoom;
+  displayY=(t+b)/(2*P.h)-.5/displayZoom;
+  moveFrame(0,0);
+  $('#gameZoom').value=displayZoom;
+  $('#gameZoomValue').textContent=displayZoom.toFixed(2)+'×';
+}
+$('#gameZoom').oninput=e=>setDisplayZoom(+e.target.value);
 function moveFrame(dx,dy){
   if(searching){
     if(view.w===1)setView(.1,.1,.8);
     setView(view.x+dx*view.w*.02,view.y+dy*view.w*.02,view.w);
   }else if(screen==='game'){
-    displayX=Math.max(-view.x/view.w,Math.min((1-view.w-view.x)/view.w,displayX+dx*.02));
-    displayY=Math.max(-view.y/view.w,Math.min((1-view.w-view.y)/view.w,displayY+dy*.02));
+    displayX=Math.max(-view.x/view.w,Math.min((1-view.w/displayZoom-view.x)/view.w,displayX+dx*.02/displayZoom));
+    displayY=Math.max(-view.y/view.w,Math.min((1-view.w/displayZoom-view.y)/view.w,displayY+dy*.02/displayZoom));
   }else if(screen==='calib')setView(view.x+dx*view.w*.02,view.y+dy*view.w*.02,view.w);
 }
 $('#centerView').onclick=()=>{
   displayX=displayY=0;
-  if(searching)resetView();else if(screen==='calib')fitTarget();
+  if(screen==='game')setDisplayZoom();else if(searching)resetView();else if(screen==='calib')fitTarget();
 };
 function frame(ts){
   requestAnimationFrame(frame);
   if(!src.el||screen==='setup'||ts-lastDraw<33)return;lastDraw=ts;
   if(!cw)layoutStage();
   const stab=screen==='game'&&src.type==='camera'&&P.w?view.w*src.w/P.w:0;
+  const z=screen==='game'?displayZoom:1;
   const ox=screen==='game'?displayX:0,oy=screen==='game'?displayY:0;
   sctx.resetTransform();sctx.clearRect(0,0,cw,ch);
-  try{sctx.drawImage(srcEl(),(view.x+ox*view.w)*src.w+(stab?det.sx*stab:0),(view.y+oy*view.h)*src.h+(stab?det.sy*stab:0),view.w*src.w,view.h*src.h,0,0,cw,ch);}catch(e){return;}
+  try{sctx.drawImage(srcEl(),(view.x+ox*view.w)*src.w+(stab?det.sx*stab:0),(view.y+oy*view.h)*src.h+(stab?det.sy*stab:0),view.w*src.w/z,view.h*src.h/z,0,0,cw,ch);}catch(e){return;}
   const k=cw/P.w;
   if(searching)return;
-  sctx.translate(-ox*cw,-oy*ch);
+  sctx.scale(z,z);sctx.translate(-ox*cw,-oy*ch);
   if(screen==='calib'){computeH();drawBoard(k,true);drawHandles();drawLoupe();}
   else{
     if(cfg.grid&&!det.lostSince)drawBoard(k,false);
@@ -1355,7 +1424,7 @@ stageWrap.addEventListener('pointerdown',e=>{
     try{stageWrap.setPointerCapture(e.pointerId);}catch(_){}
     renderCalibUI();e.preventDefault();
   }else if(screen==='game'&&cfg.tapMode&&P.Hinv&&g&&!g.over){
-    const [X,Y]=applyH(P.Hinv,(nx+displayX)*P.w,(ny+displayY)*P.h),s=scoreFromBoard(X,Y);
+    const [X,Y]=applyH(P.Hinv,(nx/displayZoom+displayX)*P.w,(ny/displayZoom+displayY)*P.h),s=scoreFromBoard(X,Y);
     registerDart({num:s.num,mult:s.mult,bx:X,by:Y,manual:true,onBoard:true});
   }
 });
@@ -1414,6 +1483,7 @@ $('#hwZoom').addEventListener('change',async e=>{
 const SCREENS=['setup','calib','game'];
 function show(name){
   screen=name;
+  $('#gameZoomRow').hidden=name!=='game'||src.type!=='camera';
   $('#framing').hidden=name==='game'&&src.type!=='camera';
   SCREENS.forEach(n=>{$('#screen_'+n).hidden=n!==name;});
   $('#banner').hidden=name!=='game';
@@ -1490,19 +1560,19 @@ function enterCalib(){
   setFrozen(false);syncZoomUI();cal.active=0;drag=null;show('calib');computeH();renderCalibUI();
 }
 function validateCalib(automatic=false){
-  displayX=displayY=0;
+  displayX=displayY=0;displayZoom=1;
   det.automatic=automatic===true;
   allocProc();
   if(!computeH()){toast('Calibration impossible : les points sont mal placés');return;}
   if(det.automatic&&!cfg.autoGridSet){cfg.grid=false;cfg.autoGridSet=true;saveCfg();}
   det.lostSince=0;det.lastRaw=null;det.lastFix=null;
-  prepareDetector();grab(P.ref);recRef();P.prev.set(P.ref);P.cur.set(P.ref);P.curA.set(P.ref);P.prevA.set(P.ref);det.sx=0;det.sy=0;det.movingSince=0;
+  prepareDetector();grab(P.ref);P.detailRef.set(P.g);recRef();P.prev.set(P.ref);P.cur.set(P.ref);P.curA.set(P.ref);P.prevA.set(P.ref);det.sx=0;det.sy=0;det.movingSince=0;
   if(src.frozen){setFrozen(false);det.needFull=true;}   // l'image figée sert de référence ; le suivi recale ensuite le direct dessus
   if(src.type==='camera')saveCal();
   if(!g)startGame();
   det.pending=null;det.had=false;det.big=0;
   if(cfg.tapMode===false&&src.type==='photo'){cfg.tapMode=true;}
-  syncSettingsUI();show('game');render();wake();
+  syncSettingsUI();show('game');if(det.automatic)setDisplayZoom();render();wake();
 }
 async function onPhotoChosen(file){
   if(!file)return;
@@ -1573,7 +1643,7 @@ $('#btnTip').addEventListener('click',()=>{
   toast('Pointe étalonnée : retire la fléchette et continue');
 });
 $('#btnTipReset').addEventListener('click',()=>{cfg.tipDx=0;cfg.tipDy=0;saveCfg();tipInfo();toast('Décalage remis à zéro');});
-$('#btnRef').addEventListener('click',()=>{if(src.type==='camera'){grab(P.cur);stabilize(true);}P.ref.set(curF());recRef();det.pending=null;det.had=false;det.big=0;toast('Image de référence mise à jour');});
+$('#btnRef').addEventListener('click',()=>{if(src.type==='camera'){grab(P.cur);stabilize(true);}rememberFrame(curF());recRef();det.pending=null;det.had=false;det.big=0;toast('Image de référence mise à jour');});
 $('#btnRecal').addEventListener('click',()=>{$('#menu').hidden=true;if(src.type==='camera'){beginSearch();return;}show('calib');renderCalibUI();});
 let newArm=0;
 $('#btnNew').addEventListener('click',()=>{
@@ -1630,7 +1700,7 @@ $('#recExport').addEventListener('click',()=>{
   recConfirm();
   if(!rec.items.length){toast('Rien à exporter');return;}
   const used={};rec.items.forEach(o=>{if(o.before)used[o.before]=rec.imgs[o.before];if(o.after)used[o.after]=rec.imgs[o.after];});
-  const blob=new Blob([JSON.stringify({app:'Dartix',version:13,items:rec.items,images:used})],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'Dartix',version:14,items:rec.items,images:used})],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dartix-enregistrement-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 });
 idb().then(idbLoad).then(recInfo);
@@ -1639,6 +1709,21 @@ idb().then(idbLoad).then(recInfo);
 const kp={index:null,mult:1};
 $('#kpGrid').innerHTML=Array.from({length:20},(_,i)=>`<button data-n="${i+1}">${i+1}</button>`).join('');
 function setMultUI(){$$('#kpMult button').forEach(b=>b.classList.toggle('on',+b.dataset.m===kp.mult));}
+function checkCenter(){
+  const [u,v]=applyH(P.H,0,0),w=160,h=114;
+  const sx=src.w*view.w/P.w,sy=src.h*view.h/P.h;
+  $('#closeup').getContext('2d').drawImage(srcEl(),view.x*src.w+(u+det.sx-w/2)*sx,
+    view.y*src.h+(v+det.sy-h/2)*sy,w*sx,h*sy,0,0,420,300);
+  det.confirming=true;$('#centralCheck').hidden=false;
+}
+for(const id of ['c25','c50','cOther','cCancel']){
+ $('#'+id).onclick=()=>{
+   $('#centralCheck').hidden=true;det.confirming=false;
+   if(id==='cCancel'){recRef();return;}
+   if(id==='cOther'){openKeypad(null);return;}
+   kp.index=null;commitKp({num:25,mult:id==='c50'?2:1});
+ };
+}
 function openKeypad(i){kp.index=i;kp.mult=1;$('#kpTitle').textContent=i==null?'Ajouter une fléchette':`Modifier la fléchette ${i+1}`;$('#kpDel').hidden=i==null;setMultUI();$('#kp').hidden=false;}
 function commitKp(d){
   $('#kp').hidden=true;
@@ -1657,7 +1742,7 @@ $('#kpClose').addEventListener('click',()=>{$('#kp').hidden=true;});
 $('#kp').addEventListener('click',e=>{if(e.target.id==='kp')$('#kp').hidden=true;});
 
 /* ---------- Fin de partie ---------- */
-$('#winRematch').addEventListener('click',()=>{$('#win').hidden=true;startGame();if(src.type==='camera'){grab(P.cur);stabilize(true);P.ref.set(curF());}render();});
+$('#winRematch').addEventListener('click',()=>{$('#win').hidden=true;startGame();if(src.type==='camera'){grab(P.cur);stabilize(true);rememberFrame(curF());}render();});
 $('#winNew').addEventListener('click',newGameFlow);
 $('#winUndo').addEventListener('click',undo);
 
