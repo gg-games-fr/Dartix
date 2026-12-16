@@ -1028,6 +1028,7 @@ function startGame(){
   say(`Partie de ${cfg.start}. ${g.players[0].name}, à toi.`);
 }
 function rememberFrame(frame,detailReady=false){
+  det.probe=null;det.weak=false;det.review=false;
   P.ref.set(frame);
   if(!det.automatic)return;
   if(detailReady)P.detailRef.set(P.detail);
@@ -1064,7 +1065,7 @@ function syncAwaiting(){
 }
 function switchPlayer(removalPending,noUndo){
   if(g.over)return;
-  det.pending=null;det.had=false;
+  det.review=false;det.pending=null;det.had=false;
   if(!noUndo)pushUndo();nextTurn(g);
   det.awaiting=removalPending?'clear':'dart';det.switched=removalPending;
   const p=g.players[g.cur];
@@ -1119,6 +1120,15 @@ function handleSettled(){
     const box=bboxOfCircle(P.H,190,P.w,P.h);
     const line=sideTip(P.detail,P.detailRef,P.w,P.h,[l,Math.max(t,box[1]-45),r,Math.min(b,box[3]+45)],res.diff.delta);
     res.fine=line;
+    // Un trait fin peut disparaître après le flou. Ne le récupérer que
+    // si les deux images montrent le même axe et une pointe distincte.
+    if(res.status==='none'&&line&&line[4]>=30&&P.core[Math.round(line[1])*P.w+line[0]]&&
+       clearPoint(P.detail,P.detailRef,P.w,P.h,line,res.diff.delta)){
+      const axis=sideTip(C,P.ref,P.w,P.h,[l,Math.max(t,box[1]-45),r,Math.min(b,box[3]+45)],res.diff.delta);
+      if(axis&&Math.hypot(axis[0]-line[0],axis[1]-line[1])<=3&&Math.abs(axis[2]-line[2])<.05){
+        res.status='dart';res.tip=line.slice(0,2);res.side=true;res.recovered=true;
+      }
+    }
   }
   det.last=res;
   if(det.automatic&&det.awaiting==='dart'&&res.status==='dart'){
@@ -1129,7 +1139,7 @@ function handleSettled(){
       if(diff>35)lighter++;else if(diff< -35)darker++;
     }
     if(lighter>darker){
-      rememberFrame(C,true);recRef();toast('Retrait ou mouvement ambigu. Vérifie le score.',3500);return;
+      rememberFrame(C,true);det.review=lighter<darker*2;if(!det.review)recRef();toast('Retrait ou mouvement ambigu. Vérifie le score.',3500);return;
     }
   }
   if(cfg.debug)paintDebug();
@@ -1145,7 +1155,11 @@ function handleSettled(){
     return;
   }
   if(g.turnEnded)return;
-  if(res.status==='none'){rememberFrame(C,true);recRef();toast("Aucune fléchette détectée. Utilise « + Fléchette » si elle est bien plantée.");return;}
+  if(res.status==='none'){
+    const suspect=det.automatic&&(det.weak||res.fine||res.diff.cnt>P.minA);
+    rememberFrame(C,true);
+    if(suspect)det.review=true;else recRef();
+    toast("Aucune fléchette détectée. Utilise « + Fléchette » si elle est bien plantée.");return;}
   if(res.status==='big'){
     if(det.automatic){beginSearch();return;}
     det.big++;
@@ -1175,9 +1189,14 @@ function handleSettled(){
     checkCenter();
     return;
   }
-  if(!agree||gap>4||(det.automatic&&(!res.side||!fine||Math.abs(res.tip[1]-(fine[2]*res.tip[0]+fine[3]))>8))){
+  const nearWire=[RING.tIn,RING.tOut,RING.dIn,RING.dOut].some(r=>Math.abs(score.r-r)<2.5);
+  const weakUncertain=det.weak&&(nearWire||!fine||!res.side||
+    Math.hypot(fine[0]-res.tip[0],fine[1]-res.tip[1])>4);
+  const inconsistentAxis=det.automatic&&(!res.side||!fine||
+    Math.abs(res.tip[1]-(fine[2]*res.tip[0]+fine[3]))>8);
+  if(!agree||gap>4||weakUncertain||inconsistentAxis){
     rememberFrame(C,true);
-    toast('Impact incertain. Vérifie la cible et saisis le score avec + Fléchette.',4500);
+    det.review=true;toast('Impact incertain. Vérifie la cible et saisis le score avec + Fléchette.',4500);
     return;
   }
   det.lastRaw=res.tip;
@@ -1206,6 +1225,33 @@ function aligned(){
   }
   return pairs>=25;
 }
+// Comparer également à la dernière référence stable. Le contrôle local
+// évite de confondre une variation uniforme de lumière avec un impact.
+function persistentChange(now){
+  if(video.currentTime===det.probeFrame||now-(det.probeAt??-Infinity)<180)return;
+  det.probeFrame=video.currentTime;det.probeAt=now;
+  const {idx,curA,ref,w}=P;
+  let delta=0;
+  for(let i=0;i<idx.length;i+=9)delta+=curA[idx[i]]-ref[idx[i]];
+  delta/=Math.ceil(idx.length/9);
+  const threshold=Math.max(16,THR[cfg.sens-1]*.8);
+  let count=0,x=0,y=0,energy=0;
+  for(let j=0;j<idx.length;j++){
+    const i=idx[j],u=i%w;
+    if(u<2||u>=w-2||i<2*w||i>=curA.length-2*w)continue;
+    const value=curA[i]-delta;
+    if(ref[i]-value<=threshold||Math.min(ref[i-2],ref[i+2],ref[i-2*w],ref[i+2*w])-value<=threshold)continue;
+    count++;x+=u;y+=(i-u)/w;energy+=ref[i]-value;
+  }
+  const last=det.probe;
+  if(count<Math.max(28,P.minA*.38)||count>idx.length*.08){det.probe=null;return;}
+  x/=count;y/=count;
+  det.probe={x,y,count,energy,time:now};
+  if(last&&now-last.time<650&&Math.hypot(x-last.x,y-last.y)<18&&
+     count>last.count*.75&&count<last.count*1.33&&Math.abs(energy-last.energy)<.06*last.energy){
+    det.had=true;det.lastMotion=last.time;det.probe=null;det.weak=true;
+  }
+}
 function tick(){
   if(det.confirming)return;
   if(screen!=='game'||src.type!=='camera'||!P.idx||!g)return;
@@ -1223,7 +1269,8 @@ function tick(){
     det.lostSince=0;
   }
   const fr=motionFrac(P.curA,P.prevA,P.idx,22),thr=Math.max(0.0025,det.noise*3+0.0015);
-  if(fr>thr){det.pending=null;det.lastMotion=now;det.had=true;}
+  if(det.automatic&&!det.had&&!g.over&&!g.turnEnded&&det.awaiting==='dart'&&fr<=thr) persistentChange(now);
+  if(fr>thr){det.weak=false;det.probe=null;det.pending=null;det.lastMotion=now;det.had=true;}
   else if(fr<0.02)det.noise=det.noise*0.97+fr*0.03;   // niveau de bruit de la caméra (faible lumière)
   det.mode=(now-det.lastMotion<650&&det.had)?'moving':'idle';
   if(det.mode==='moving'){if(!det.movingSince)det.movingSince=now;}else det.movingSince=0;
@@ -1244,6 +1291,7 @@ function renderStatus(){
   else if(det.lostSince){c='mv';m='CIBLE EN MOUVEMENT';s='Comptage en pause';}
   else if(det.awaiting==='clear'){c='cl';m='RETIRE LES FLÈCHETTES';s='Dartix attend une cible vide';}
   else if(det.mode==='moving'){c='mv';m='MOUVEMENT…';s=(det.movingSince&&performance.now()-det.movingSince>5000)?'Image instable : fixe le téléphone, évite les reflets':'Analyse en cours';}
+  else if(det.review){c='mv';m='SCORE NON AJOUTÉ';s='Si tu as lancé, touche + Fléchette';}
   else if(src.type==='photo'){m='MODE PHOTO';s='Charge la photo suivante ou touche la cible';}
   else{m=`<i>${nm}</i> À TOI`;s='LANCE TES FLÈCHETTES';}
   b.className='banner '+c;
@@ -1565,7 +1613,7 @@ function validateCalib(automatic=false){
   allocProc();
   if(!computeH()){toast('Calibration impossible : les points sont mal placés');return;}
   if(det.automatic&&!cfg.autoGridSet){cfg.grid=false;cfg.autoGridSet=true;saveCfg();}
-  det.lostSince=0;det.lastRaw=null;det.lastFix=null;
+  det.probe=null;det.weak=false;det.review=false;det.lostSince=0;det.lastRaw=null;det.lastFix=null;
   prepareDetector();grab(P.ref);P.detailRef.set(P.g);recRef();P.prev.set(P.ref);P.cur.set(P.ref);P.curA.set(P.ref);P.prevA.set(P.ref);det.sx=0;det.sy=0;det.movingSince=0;
   if(src.frozen){setFrozen(false);det.needFull=true;}   // l'image figée sert de référence ; le suivi recale ensuite le direct dessus
   if(src.type==='camera')saveCal();
