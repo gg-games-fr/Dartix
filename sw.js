@@ -1,5 +1,5 @@
 // Dartix – service worker (hors-ligne). Change CACHE à chaque mise à jour du site.
-const CACHE = 'dartix-v7';
+const CACHE = 'dartix-v8';
 const FILES = ['./','index.html','manifest.webmanifest','splash.jpg','icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','favicon-32.png',
  'orbitron-latin-500-normal.woff2','orbitron-latin-700-normal.woff2','orbitron-latin-900-normal.woff2','press-start-2p-latin-400-normal.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });

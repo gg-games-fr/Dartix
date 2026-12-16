@@ -295,6 +295,10 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <label class="chk"><input type="checkbox" id="chkGrid"> Afficher la grille de la cible</label>
       <label class="chk"><input type="checkbox" id="chkTap"> Toucher l'image pour marquer une fléchette</label>
       <label class="chk"><input type="checkbox" id="chkDebug"> Mode débogage (zones détectées en rouge)</label>
+      <h3>Enregistrement (mesure de fiabilité)</h3>
+      <label class="chk"><input type="checkbox" id="chkRec"> Mode enregistrement (photos avant/après + score confirmé)</label>
+      <div class="row"><button id="recExport" class="btn">Exporter</button><button id="recClear" class="btn">Vider</button></div>
+      <span class="muted" id="recInfo"></span>
       <h3>Partie</h3>
       <div class="row">
         <button id="btnRef" class="btn">Réinitialiser l'image de référence</button>
@@ -525,7 +529,7 @@ function extendTip(b,pix,cur,ref,delta,lowT,W,Hh,bx,sign,maxLen,bufs,hint){
   const dx0=b.x-b.other[0],dy0=b.y-b.other[1],ln=Math.hypot(dx0,dy0);if(ln<4)return;
   let ux=dx0/ln,uy=dy0/ln;
   if(hint&&ux*hint[0]+uy*hint[1]<0.82){ux=hint[0];uy=hint[1];}   // axe trop éloigné de la direction attendue : on prend la direction attendue
-  const mx=b.mx,my=b.my,lab=bufs.labels,stack=bufs.stack;lab.fill(0);
+  const zs=bufs.zs||1,mx=b.mx,my=b.my,lab=bufs.labels,stack=bufs.stack;lab.fill(0);
   const tE=(b.x-mx)*ux+(b.y-my)*uy;                                 // position de l'extrémité sur l'axe
   let sp=0,bestK=0,bx_=b.x,by_=b.y,cnt=0;
   // graines : le tiers avant de la forme (côté pointe)
@@ -536,7 +540,7 @@ function extendTip(b,pix,cur,ref,delta,lowT,W,Hh,bx,sign,maxLen,bufs,hint){
       if(!dx&&!dy)continue;const x=px+dx,y=py+dy;if(x<bx[0]||x>=bx[2]||y<bx[1]||y>=bx[3])continue;
       const q=y*W+x;if(lab[q])continue;
       const fx=x-mx,fy=y-my,t=fx*ux+fy*uy,along=t-tE,lat=Math.abs(-fx*uy+fy*ux);
-      if(along<-0.4*b.L||along>maxLen||lat>10+0.25*Math.max(0,along))continue;
+      if(along<-0.4*b.L||along>maxLen||lat>10*zs+0.25*Math.max(0,along))continue;
       if(sign*(cur[q]-ref[q]-delta)>lowT){lab[q]=1;stack[sp++]=q;cnt++;if(along>bestK){bestK=along;bx_=x;by_=y;}}
     }
   }
@@ -547,7 +551,7 @@ function detectDart(o){
   let tol=null;
   if(bufs.lo){refBounds(ref,W,H,bx,bufs.tolR||2,bufs.lo,bufs.hi,bufs.tl,bufs.th);tol={lo:bufs.lo,hi:bufs.hi,exc:bufs.exc};}
   const d=diffBin(cur,ref,idx,T,bufs.bin,idxA,tol);
-  dilate(bufs.bin,W,H,3,bufs.tmp,bufs.dil,bx);
+  dilate(bufs.bin,W,H,Math.min(8,Math.round(3*(bufs.zs||1))),bufs.tmp,bufs.dil,bx);
   const comps=labelBlobs(bufs.bin,bufs.dil,W,H,bx,bufs.labels,bufs.stack);
   // on ne garde que les formes qui touchent la cible (la zone élargie sert à voir l'ailette hors cible)
   const good=comps.filter(c=>c.pix.length>=minA&&(!core||c.pix.some(p=>core[p])));
@@ -555,13 +559,13 @@ function detectDart(o){
   const top=good[0];
   if(top.pix.length>maxA)return {status:'big',diff:d,area:top.pix.length};
   let band=null;   // la croissance (seuil bas, sans tolérance) reste dans une bande de 8 px autour de la forme : récupère la pointe fine sans suivre les fils
-  if(bufs.band){bufs.bin2.fill(0);for(let i=0;i<top.pix.length;i++)bufs.bin2[top.pix[i]]=1;dilate(bufs.bin2,W,H,6,bufs.tmp,bufs.band,bx);band=bufs.band;}
+  if(bufs.band){bufs.bin2.fill(0);for(let i=0;i<top.pix.length;i++)bufs.bin2[top.pix[i]]=1;dilate(bufs.bin2,W,H,Math.min(16,Math.round(6*(bufs.zs||1))),bufs.tmp,bufs.band,bx);band=bufs.band;}
   const pix=growBlob(top.pix,cur,ref,d.delta,T*0.4,W,H,bx,bufs.labels,bufs.stack,null,band);
   const inB=core?((x,y)=>core[Math.round(y)*W+Math.round(x)]===1):null;
   const b=analyzeBlob(pix,W,mode,inB,o.camDir);
   if(b.other&&b.elong>=2){
     let sg=0;for(let i=0;i<pix.length;i+=3){const q=pix[i];sg+=cur[q]-ref[q]-d.delta;}
-    extendTip(b,pix,cur,ref,d.delta,Math.min(T*0.5,16),W,H,bx,sg<0?-1:1,Math.min(0.7*b.L,100),bufs,(()=>{const c=o.camDir&&o.camDir(b.mx,b.my);return c?[-c[0],-c[1]]:null;})());
+    extendTip(b,pix,cur,ref,d.delta,Math.min(T*0.5,16),W,H,bx,sg<0?-1:1,Math.min(0.7*b.L,100*(bufs.zs||1)),bufs,(()=>{const c=o.camDir&&o.camDir(b.mx,b.my);return c?[-c[0],-c[1]]:null;})());
   }
   return {status:'dart',tip:[b.x,b.y],blob:b,area:top.pix.length,diff:d};
 }
@@ -592,7 +596,7 @@ function newGame(o){
 function addDart(g,d){
   if(g.over||g.turnEnded)return null;
   const p=g.players[g.cur],sc=d.num*d.mult;
-  g.turnDarts.push({num:d.num,mult:d.mult,bx:d.bx,by:d.by,manual:!!d.manual,onBoard:d.onBoard===undefined?d.mult>0:!!d.onBoard});
+  g.turnDarts.push({num:d.num,mult:d.mult,bx:d.bx,by:d.by,rec:d.rec,manual:!!d.manual,onBoard:d.onBoard===undefined?d.mult>0:!!d.onBoard});
   p.thrown++;
   const after=p.remaining-sc;let bust=false,win=false;
   if(after<0)bust=true;
@@ -634,7 +638,7 @@ function average(p,start){return p.thrown?(start-p.remaining)/p.thrown*3:0;}
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const THR=[48,38,30,24,18],PW=640;
-const cfg={start:501,doubleOut:true,names:['Joueur 1','Joueur 2'],sens:3,mode:'auto',voice:true,grid:true,debug:false,tapMode:false,tipDx:0,tipDy:0};
+const cfg={start:501,doubleOut:true,names:['Joueur 1','Joueur 2'],sens:3,mode:'auto',voice:true,grid:true,debug:false,tapMode:false,tipDx:0,tipDy:0,rec:false};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('fl_cfg')||'{}'));}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('fl_cfg',JSON.stringify(cfg));}catch(e){}};
 
@@ -712,7 +716,7 @@ function allocProc(){
   P.dbgCv.width=P.w;P.dbgCv.height=P.h;P.dctx=P.dbgCv.getContext('2d');P.dimg=P.dctx.createImageData(P.w,P.h);
   const n=P.w*P.h;
   for(const k of ['cur','prev','curA','prevA','ref','g','t2','bin','tmp','dil','lo','hi','tl','th','bin2','band'])P[k]=new Uint8Array(n);
-  P.exc=new Int16Array(n);P.tolR=2;
+  P.exc=new Int16Array(n);P.tolR=2;P.zs=1;
   P.labels=new Int32Array(n);P.stack=new Int32Array(n);P.idx=null;P.H=null;P.Hinv=null;
 }
 const srcEl=()=>src.frozen||src.el;
@@ -744,20 +748,21 @@ function sadShift(cur,ref,dx,dy){
   }
   return c<n*0.6?1e18:(s2-s1*s1/c)/c;
 }
-const SHIFT_MAX=26;
+const shiftMax=()=>Math.round(26*(P.zs||1));
 function trackShift(cur,ref,full){
   if(!P.sxs||!P.sxs.length)return;
-  let cx=det.sx,cy=det.sy,R=full?12:3;
+  const SHIFT_MAX=shiftMax(),ST=Math.max(3,Math.round(3*(P.zs||1))),RW=Math.min(6,ST);
+  let cx=det.sx,cy=det.sy,R=full?12:RW;
   if(full){const c0=sadShift(cur,ref,0,0);let b=c0,bx=0,by=0;
-    for(let dy=-SHIFT_MAX;dy<=SHIFT_MAX;dy+=3)for(let dx=-SHIFT_MAX;dx<=SHIFT_MAX;dx+=3){const v=sadShift(cur,ref,dx,dy);if(v<b){b=v;bx=dx;by=dy;}}
-    cx=bx;cy=by;R=3;}
+    for(let dy=-SHIFT_MAX;dy<=SHIFT_MAX;dy+=ST)for(let dx=-SHIFT_MAX;dx<=SHIFT_MAX;dx+=ST){const v=sadShift(cur,ref,dx,dy);if(v<b){b=v;bx=dx;by=dy;}}
+    cx=bx;cy=by;R=RW;}
   for(let it=0;it<8;it++){
     let b=sadShift(cur,ref,cx,cy),nx=cx,ny=cy;
     for(let dy=-R;dy<=R;dy++)for(let dx=-R;dx<=R;dx++){
       const X=cx+dx,Y=cy+dy;if(Math.abs(X)>SHIFT_MAX||Math.abs(Y)>SHIFT_MAX||(!dx&&!dy))continue;
       const v=sadShift(cur,ref,X,Y);if(v<b){b=v;nx=X;ny=Y;}
     }
-    if(nx===cx&&ny===cy)break;cx=nx;cy=ny;if(full&&it===0)R=3;
+    if(nx===cx&&ny===cy)break;cx=nx;cy=ny;if(full&&it===0)R=RW;
   }
   det.sx=cx;det.sy=cy;
 }
@@ -782,6 +787,7 @@ function prepareDetector(){
   buildMask(P.w,P.h,P.Hinv,P.H,175,bxC).forEach(i=>{P.core[i]=1;});
   P.area=polyArea(P.H,170);P.minA=Math.max(10,0.0006*P.area);P.maxA=Math.max(0.16*P.area,0.012*P.w*P.h);
   P.bin.fill(0);P.dil.fill(0);P.tmp.fill(0);
+  P.zs=Math.max(1,1/view.w);P.tolR=Math.min(8,Math.max(2,Math.round(2*P.zs)));   // les tolérances suivent le zoom
   buildSamples();
   // direction « vers la caméra » : centre optique supposé = centre de l'image complète
   P.camDir=makeCamDir(P.H,P.w,(0.5-view.x)/view.w*P.w,(0.5-view.y)/view.h*P.h);
@@ -860,14 +866,16 @@ function switchPlayer(removalPending,noUndo){
 function onNext(){
   if(!g||g.over)return;
   const pending=g.onBoard>0&&src.type==='camera'&&!det.switched&&det.awaiting==='clear'||(!g.turnEnded&&g.onBoard>0&&src.type==='camera');
+  recConfirm();
   pushUndo();
   if(!g.turnEnded&&g.turnDarts.length){g.turnEnded=true;say(`Total ${turnTotal(g)}`);emit('turnEnd',{player:g.players[g.cur].name,total:turnTotal(g),remaining:g.players[g.cur].remaining});}
   if(src.type==='camera'){grab(P.cur);stabilize();}
   switchPlayer(pending,true);
   if(src.type==='camera')P.ref.set(curF());
+  recRef();
 }
 function onClearDetected(){
-  P.ref.set(curF());
+  P.ref.set(curF());recRef();
   if(det.switched){det.awaiting='dart';det.switched=false;render();return;}
   if(g.turnEnded&&!g.over)switchPlayer(false,true);else det.awaiting='dart';
 }
@@ -882,8 +890,9 @@ function undo(){
 }
 function editDart(i,d){
   pushUndo();
+  const old=g.turnDarts[i];if(old&&old.rec!=null)recTruth(old.rec,d===null?{num:0,mult:0,absent:true}:{num:d.num,mult:d.mult});
   const darts=g.turnDarts.map(x=>({...x}));
-  if(d===null)darts.splice(i,1);else darts[i]={num:d.num,mult:d.mult,manual:true,onBoard:darts[i].onBoard};
+  if(d===null)darts.splice(i,1);else darts[i]={num:d.num,mult:d.mult,manual:true,onBoard:darts[i].onBoard,rec:darts[i].rec};
   const evs=recomputeTurn(g,darts);
   afterChange(evs);render();
 }
@@ -911,7 +920,9 @@ function handleSettled(){
   const fx=res.tip[0]+0.5+cfg.tipDx,fy=res.tip[1]+0.5+cfg.tipDy;det.lastFix=[fx,fy];
   const [X,Y]=applyH(P.Hinv,fx,fy),s=scoreFromBoard(X,Y);
   P.ref.set(C);
-  registerDart({num:s.num,mult:s.mult,bx:X,by:Y,onBoard:true});
+  let rid;
+  if(cfg.rec){const after=recShot();rid=recAdd({before:rec.ref,after,det:{raw:res.tip,fix:[fx,fy],shift:[det.sx,det.sy],status:res.status},detected:{num:s.num,mult:s.mult}});rec.ref=after;}
+  registerDart({num:s.num,mult:s.mult,bx:X,by:Y,onBoard:true,rec:rid});
 }
 function paintDebug(){
   diffBin(curF(),P.ref,P.idx,THR[cfg.sens-1],P.bin,P.idxA);
@@ -1173,7 +1184,7 @@ function enterCalib(){
 function validateCalib(){
   allocProc();
   if(!computeH()){toast('Calibration impossible : les points sont mal placés');return;}
-  prepareDetector();grab(P.ref);P.prev.set(P.ref);P.cur.set(P.ref);P.curA.set(P.ref);P.prevA.set(P.ref);det.sx=0;det.sy=0;det.movingSince=0;
+  prepareDetector();grab(P.ref);recRef();P.prev.set(P.ref);P.cur.set(P.ref);P.curA.set(P.ref);P.prevA.set(P.ref);det.sx=0;det.sy=0;det.movingSince=0;
   if(src.frozen){setFrozen(false);det.needFull=true;}   // l'image figée sert de référence ; le suivi recale ensuite le direct dessus
   if(src.type==='camera')saveCal();
   if(!g)startGame();
@@ -1241,7 +1252,7 @@ $('#btnTip').addEventListener('click',()=>{
   toast('Pointe étalonnée : retire la fléchette et continue');
 });
 $('#btnTipReset').addEventListener('click',()=>{cfg.tipDx=0;cfg.tipDy=0;saveCfg();tipInfo();toast('Décalage remis à zéro');});
-$('#btnRef').addEventListener('click',()=>{if(src.type==='camera'){grab(P.cur);stabilize(true);}P.ref.set(curF());det.had=false;det.big=0;toast('Image de référence mise à jour');});
+$('#btnRef').addEventListener('click',()=>{if(src.type==='camera'){grab(P.cur);stabilize(true);}P.ref.set(curF());recRef();det.had=false;det.big=0;toast('Image de référence mise à jour');});
 $('#btnRecal').addEventListener('click',()=>{$('#menu').hidden=true;if(src.type==='camera')calNote='';show('calib');renderCalibUI();});
 let newArm=0;
 $('#btnNew').addEventListener('click',()=>{
@@ -1258,7 +1269,7 @@ $('#stats').addEventListener('click',e=>{if(e.target.id==='stats')$('#stats').hi
 function newGameFlow(){$('#win').hidden=true;$('#menu').hidden=true;$('#stats').hidden=true;g=null;show('setup');renderSetup();}
 function syncSettingsUI(){
   $('#sens').value=cfg.sens;$('#sensV').textContent=cfg.sens+'/5';$('#tipMode').value=cfg.mode;
-  $('#chkVoice').checked=cfg.voice;$('#chkGrid').checked=cfg.grid;$('#chkTap').checked=cfg.tapMode;$('#chkDebug').checked=cfg.debug;
+  $('#chkVoice').checked=cfg.voice;$('#chkGrid').checked=cfg.grid;$('#chkTap').checked=cfg.tapMode;$('#chkDebug').checked=cfg.debug;$('#chkRec').checked=!!cfg.rec;recInfo();
   $('#btnVoice').textContent=cfg.voice?'🔊':'🔇';tipInfo();
 }
 $('#sens').addEventListener('input',e=>{cfg.sens=+e.target.value;$('#sensV').textContent=cfg.sens+'/5';saveCfg();});
@@ -1269,6 +1280,38 @@ $('#chkTap').addEventListener('change',e=>{cfg.tapMode=e.target.checked;saveCfg(
 $('#chkDebug').addEventListener('change',e=>{cfg.debug=e.target.checked;if(cfg.debug&&P.idx)paintDebug();saveCfg();});
 $('#btnVoice').addEventListener('click',()=>{cfg.voice=!cfg.voice;if(!cfg.voice&&'speechSynthesis' in window)try{speechSynthesis.cancel();}catch(e){}syncSettingsUI();saveCfg();});
 
+
+/* ---------- Enregistrement (mesure de fiabilité) ---------- */
+const rec={items:[],imgs:{},ref:null,seq:0,db:null};
+function idb(){return new Promise(ok=>{try{const q=indexedDB.open('dartix-rec',1);q.onupgradeneeded=()=>{q.result.createObjectStore('items',{keyPath:'id'});q.result.createObjectStore('imgs',{keyPath:'id'});};q.onsuccess=()=>{rec.db=q.result;ok();};q.onerror=()=>ok();}catch(e){ok();}});}
+function idbPut(s,o){try{rec.db&&rec.db.transaction(s,'readwrite').objectStore(s).put(o);}catch(e){}}
+function idbClear(){try{if(rec.db){const t=rec.db.transaction(['items','imgs'],'readwrite');t.objectStore('items').clear();t.objectStore('imgs').clear();}}catch(e){}}
+function idbLoad(){return new Promise(ok=>{if(!rec.db)return ok();try{const t=rec.db.transaction(['items','imgs']);const a=t.objectStore('items').getAll(),b=t.objectStore('imgs').getAll();t.oncomplete=()=>{rec.items=a.result||[];(b.result||[]).forEach(o=>rec.imgs[o.id]=o.data);rec.seq=rec.items.reduce((m,o)=>Math.max(m,o.id),0)+1000;ok();};t.onerror=()=>ok();}catch(e){ok();}});}
+function recInfo(){const e=$('#recInfo');if(!e)return;const n=rec.items.length,t=rec.items.filter(o=>o.truth).length;e.textContent=n?`${n} fléchette(s) enregistrée(s), ${t} corrigée(s)/confirmée(s)`:'Aucun enregistrement';}
+function recShot(){
+  if(!cfg.rec)return null;
+  try{const el=srcEl(),k=Math.min(1,1280/src.w),c=document.createElement('canvas');c.width=Math.round(src.w*k);c.height=Math.round(src.h*k);c.getContext('2d').drawImage(el,0,0,c.width,c.height);
+    const id='i'+(++rec.seq),data=c.toDataURL('image/jpeg',0.82);rec.imgs[id]=data;idbPut('imgs',{id,data});return id;}catch(e){return null;}
+}
+function recRef(){if(cfg.rec)rec.ref=recShot();}
+function recAdd(o){
+  let cal=null;try{cal=JSON.parse(localStorage.getItem('fl_cal'));}catch(e){}
+  const it=Object.assign({id:++rec.seq,ts:new Date().toISOString(),view:{...view},zs:P.zs||1,proc:[P.w,P.h],cal,cfg:{mode:cfg.mode,sens:cfg.sens,tipDx:cfg.tipDx,tipDy:cfg.tipDy},truth:null},o);
+  rec.items.push(it);idbPut('items',it);recInfo();return it.id;
+}
+function recTruth(id,t){const it=rec.items.find(o=>o.id===id);if(it){it.truth=t;idbPut('items',it);recInfo();}}
+function recConfirm(){if(!cfg.rec||!g)return;for(const d of g.turnDarts){if(d.rec==null)continue;const it=rec.items.find(o=>o.id===d.rec);if(it&&!it.truth&&it.detected){it.truth={num:it.detected.num,mult:it.detected.mult,confirmed:true};idbPut('items',it);}}recInfo();}
+$('#chkRec').addEventListener('change',e=>{cfg.rec=e.target.checked;saveCfg();if(cfg.rec&&P.idx)rec.ref=recShot();});
+$('#recClear').addEventListener('click',()=>{if($('#recClear').dataset.arm){rec.items=[];rec.imgs={};idbClear();recInfo();$('#recClear').textContent='Vider';delete $('#recClear').dataset.arm;}else{$('#recClear').dataset.arm=1;$('#recClear').textContent='Confirmer : tout effacer ?';setTimeout(()=>{$('#recClear').textContent='Vider';delete $('#recClear').dataset.arm;},4000);}});
+$('#recExport').addEventListener('click',()=>{
+  recConfirm();
+  if(!rec.items.length){toast('Rien à exporter');return;}
+  const used={};rec.items.forEach(o=>{if(o.before)used[o.before]=rec.imgs[o.before];if(o.after)used[o.after]=rec.imgs[o.after];});
+  const blob=new Blob([JSON.stringify({app:'Dartix',version:8,items:rec.items,images:used})],{type:'application/json'});
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dartix-enregistrement-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+});
+idb().then(idbLoad).then(recInfo);
+
 /* ---------- Clavier de correction ---------- */
 const kp={index:null,mult:1};
 $('#kpGrid').innerHTML=Array.from({length:20},(_,i)=>`<button data-n="${i+1}">${i+1}</button>`).join('');
@@ -1276,7 +1319,7 @@ function setMultUI(){$$('#kpMult button').forEach(b=>b.classList.toggle('on',+b.
 function openKeypad(i){kp.index=i;kp.mult=1;$('#kpTitle').textContent=i==null?'Ajouter une fléchette':`Modifier la fléchette ${i+1}`;$('#kpDel').hidden=i==null;setMultUI();$('#kp').hidden=false;}
 function commitKp(d){
   $('#kp').hidden=true;
-  if(kp.index==null)registerDart({num:d.num,mult:d.mult,manual:true,onBoard:d.mult>0});else editDart(kp.index,d);
+  if(kp.index==null){const rid=cfg.rec?recAdd({before:rec.ref,after:recShot(),det:null,detected:null,truth:{num:d.num,mult:d.mult,missed:true}}):undefined;registerDart({num:d.num,mult:d.mult,manual:true,onBoard:d.mult>0,rec:rid});}else editDart(kp.index,d);
 }
 $('#kpMult').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;kp.mult=+b.dataset.m;setMultUI();});
 $('#kpGrid').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;commitKp({num:+b.dataset.n,mult:kp.mult});});
@@ -1319,7 +1362,7 @@ syncSettingsUI();renderSetup();show('setup');
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 
 // accès pour les tests automatisés
-window.__fl={trackShift,stabilize,shiftInto,curF,view,setView,fitTarget,get g(){return g;},get P(){return P;},get det(){return det;},cal,cfg,handleSettled,registerDart,get src(){return src;}};
+window.__fl={trackShift,stabilize,shiftInto,curF,view,setView,fitTarget,get g(){return g;},get P(){return P;},get det(){return det;},cal,cfg,rec,handleSettled,registerDart,get src(){return src;}};
 })();
 
 </script>

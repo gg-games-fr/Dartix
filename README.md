@@ -40,3 +40,7 @@ L'application émet des événements `flechettes` (`window.addEventListener('fle
 ## Version 7 – calibration
 - Bouton « Figer l'image » : place les points sur une image arrêtée (plus de problème de vibration), l'image figée sert ensuite de référence.
 - Zone de calibration plus grande ; pince, glissement et molette fonctionnent aussi sur les bandes noires.
+
+## Version 8
+- Les tolérances de détection (dilatation, bande de croissance, couloir de pointe, recalage anti-tremblement) sont maintenant proportionnelles au zoom numérique.
+- Nouveau **mode enregistrement** (Menu) : pour chaque fléchette, sauvegarde de la photo avant/après, du score détecté et du score confirmé (ou corrigé au clavier). Bouton « Exporter » = fichier JSON à m'envoyer pour mesurer la fiabilité réelle. Les données restent sur le téléphone (IndexedDB).
