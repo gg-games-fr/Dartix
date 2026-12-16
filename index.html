@@ -118,6 +118,10 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
     .banner.off .m{color:var(--muted);text-shadow:none}
     </style>
     <div id="stageWrap"><canvas id="stage"></canvas><div id="camTag"></div></div>
+    <div class="row" id="framing" style="justify-content:center;gap:8px;margin:6px 0">
+      <button class="btn" id="centerView" style="padding:6px 10px">Recentrer</button>
+          <span class="dpad" style="margin:0"><button id="panL" aria-label="Gauche">◀</button><button id="panU" aria-label="Haut">▲</button><button id="panD" aria-label="Bas">▼</button><button id="panR" aria-label="Droite">▶</button></span>
+    </div>
     <div id="banner" class="banner" aria-live="polite"><div class="m" id="bannerMain"></div><div class="s" id="bannerSub"></div></div>
   </div>
 
@@ -151,15 +155,15 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnCam" class="btn big green solid">📷 Caméra · Auto</button>
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
-      <p class="muted">V12 · Cible vide, téléphone vertical, 20 en haut. La caméra cherche les anneaux automatiquement.</p>
+      <p class="muted">V13 · Cible vide, téléphone vertical, 20 en haut. La caméra cherche les anneaux automatiquement.</p>
       <input id="filePhoto" type="file" accept="image/*" hidden>
       <div id="camErr" class="muted" style="color:var(--rd)" hidden></div>
       <div class="muted">La caméra demande une page en <b>https</b> (GitHub Pages par exemple). Le mode photo permet d'essayer avec des photos de ta cible prises sans bouger le téléphone.</div>
       <details><summary class="muted" style="cursor:pointer">Conseils d'installation</summary>
         <ul class="muted" style="margin:8px 0 0;padding-left:20px">
           <li>Fixe le téléphone (trépied, support) : il ne doit plus bouger après la calibration.</li>
-          <li>Place-le de face ou légèrement en biais (idéalement moins de 45°) : de côté, la cible est écrasée et la précision s'effondre.</li>
-          <li>Si la cible est loin, utilise le zoom de la calibration : l'application travaille alors sur la zone zoomée, plus détaillée.</li>
+          <li>En mode automatique, place le téléphone à gauche de la cible, en vue de côté.</li>
+          <li>Les flèches déplacent l’image. La recherche automatique utilise tout le champ de la caméra.</li>
           <li>Éclaire la cible de façon uniforme, sans reflet ni ombre marquée.</li>
           <li>Après chaque tour, retire les fléchettes : Dartix passe alors au joueur suivant.</li>
         </ul>
@@ -169,6 +173,13 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
 
   <!-- ÉTAPE 2 : CALIBRATION -->
   <section id="screen_calib">
+    <div class="panel stack" id="searchBox" hidden>
+      <h2>Recherche de la cible…</h2>
+      <div id="searchInfo" aria-live="polite"></div>
+      <div class="muted">Garde le 20 en haut et les deux anneaux entièrement visibles. Le comptage est en pause.</div>
+      <button class="btn" id="manualCal">Régler les 5 points manuellement</button>
+      <button class="btn" id="stopSearch">Retour à l’accueil</button>
+    </div>
     <style>
     .zoombox{display:grid;gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:rgba(8,4,30,.6)}
     .zoombox .line{display:flex;align-items:center;gap:10px}.zoombox input[type=range]{flex:1;min-width:0}
@@ -179,7 +190,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
     .pts button.on{color:#1a1200;background:var(--yl);border-color:var(--yl);box-shadow:0 0 12px rgba(255,210,58,.6)}
     </style>
     <div class="panel stack" style="--c:var(--pu);order:4">
-      <h2>Calibrer la cible</h2>
+      <h2>Calibrage manuel</h2>
       <div class="muted">Fais glisser les 5 points sur la cible. La grille doit recouvrir exactement les fils. Touche l'écran pour déplacer le point actif, la loupe t'aide à viser.</div>
       <div id="calNote" class="muted" style="color:var(--cy)" hidden></div>
       <div class="zoombox">
@@ -189,7 +200,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
           <button id="zoomReset" class="btn">Vue entière</button>
           <button id="calFreeze" class="btn pink" hidden>❄ Figer l'image</button>
           <button id="panMode" class="btn yellow" aria-pressed="false">✋ Déplacer l'image</button>
-          <span class="dpad"><button id="panL" aria-label="Gauche">◀</button><button id="panU" aria-label="Haut">▲</button><button id="panD" aria-label="Bas">▼</button><button id="panR" aria-label="Droite">▶</button></span>
+
         </div>
         <div id="hwZoomRow" class="line" hidden><b>📷 Zoom caméra</b><input id="hwZoom" type="range" aria-label="Zoom de la caméra"><span id="hwZoomV" class="muted"></span></div>
         <div class="muted">Le zoom se fait autour du point actif (touche d'abord la cible : le point se place là où tu touches). Pour décaler l'image, active « Déplacer l'image » et fais glisser un doigt, ou pince à deux doigts. Place les 5 points au mieux, touche « Cadrer sur la cible », puis affine chaque point.</div>
@@ -285,7 +296,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <h3>Détection</h3>
       <div class="line"><span>Sensibilité <b id="sensV"></b></span><input id="sens" type="range" min="1" max="5" step="1"></div>
       <div class="line"><span>Pointe de la fléchette</span>
-        <select id="tipMode"><option value="auto">Auto</option><option value="bas">Extrémité basse</option><option value="haut">Extrémité haute</option><option value="gauche">Extrémité gauche</option><option value="droite">Extrémité droite (vue de côté · v12)</option><option value="centre">Centre de la forme</option></select></div>
+        <select id="tipMode"><option value="auto">Auto</option><option value="bas">Extrémité basse</option><option value="haut">Extrémité haute</option><option value="gauche">Extrémité gauche</option><option value="droite">Extrémité droite (vue de côté · v13)</option><option value="centre">Centre de la forme</option></select></div>
       <div class="stack" style="gap:6px;border:1px dashed var(--line);border-radius:12px;padding:10px">
         <b style="font-size:13px">Étalonner la pointe</b>
         <span class="muted">Si les fléchettes sont comptées trop près d'un côté (la pointe fine est parfois invisible) : lance une fléchette dans le 50 (la bulle), attends la détection, puis touche le bouton.</span>
@@ -304,7 +315,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <h3>Partie</h3>
       <div class="row">
         <button id="btnRef" class="btn">Réinitialiser l'image de référence</button>
-        <button id="btnRecal" class="btn purple">Recalibrer</button>
+        <button id="btnRecal" class="btn purple">Rechercher la cible</button>
         <button id="btnNew" class="btn red">Nouvelle partie</button>
       </div>
     </div>
@@ -588,19 +599,21 @@ function locateBoard(rgb,w,h,stride=4){
   }
   return sum/list.length;
  }
+ // Conserver le modèle historique et essayer les vues inclinées si nécessaire.
+ for(const [ratio,tilt,slope] of [[.45,0,.09],[.45,-.08,.14],[.46,.08,.04],[.54,-.04,.12],[.39,-.06,.12]]){
  let best=-1,p;
  for(let d=145;d<=280;d+=10){
-  const offsets=coarse.map(([x,y])=>Math.round(d*.45*x/(1-.22*x))+w*Math.round(d*(.09*x+y)/(1-.22*x)));
+  const offsets=coarse.map(([x,y])=>Math.round(d*(ratio*x+tilt*y)/(1-.22*x))+w*Math.round(d*(slope*x+y)/(1-.22*x)));
   for(let y=d;y<h-d;y+=6)for(let x=80;x<w-90;x+=5){
    const base=y*w+x;let sum=0;
    for(let j=0;j<40;j+=4)sum+=light[base+offsets[j+2]]+light[base+offsets[j+3]]-light[base+offsets[j]]-light[base+offsets[j+1]];
-   if(sum>best*40){best=sum/40;p=[x,y,d*.45,0,d*.09,d,-.22,0]}
+   if(sum>best*40){best=sum/40;p=[x,y,d*ratio,d*tilt,d*slope,d,-.22,0]}
   }
  }
- if(best<.52)return null;
+ if(best<.52)continue;
  const quality=q=>measure(q,fine)+measure(q,rings)*.85;
  best=quality(p);
- const seed=p;for(let d=145;d<=280;d+=3){const q=[seed[0],seed[1],d*.45,0,d*.09,d,-.22,0],s=quality(q);if(s>best){best=s;p=q}}
+ const seed=p;for(let d=145;d<=280;d+=3){const q=[seed[0],seed[1],d*ratio,d*tilt,d*slope,d,-.22,0],s=quality(q);if(s>best){best=s;p=q}}
  for(const step of [6,4,2,1,.5,.25])for(let pass=0;pass<4;pass++)for(let j=0;j<8;j++){
   const base=p[j];
   for(const k of [-1,1]){
@@ -609,8 +622,11 @@ function locateBoard(rgb,w,h,stride=4){
   }
  }
  const [u,v,a,b,c,d,e,f]=p;
- if(measure(p,fine)<.56||measure(p,rings)<.36)return null;
+ if(measure(p,fine)<.56||measure(p,rings)<.36)continue;
+ if([103,166].some(r=>measure(p,rings.filter(t=>Math.abs(Math.hypot(t[0],t[1])*170-r)<1))<.22))continue;
  return [[(a+u*e)/170,(b+u*f)/170,u],[(c+v*e)/170,(d+v*f)/170,v],[e/170,f/170,1]];
+ }
+ return null;
 }
 
 function validOffset(dx,dy){
@@ -1022,7 +1038,7 @@ function onNext(){
   recRef();
 }
 function onClearDetected(){
-  if(!det.automatic||!scanBoard()){P.ref.set(curF());recRef();}
+  P.ref.set(curF());recRef();
   if(det.switched){det.awaiting='dart';det.switched=false;render();return;}
   if(g.turnEnded&&!g.over)switchPlayer(false,true);else det.awaiting='dart';
 }
@@ -1080,7 +1096,7 @@ function handleSettled(){
   if(g.turnEnded)return;
   if(res.status==='none'){P.ref.set(C);recRef();toast("Aucune fléchette détectée. Utilise « + Fléchette » si elle est bien plantée.");return;}
   if(res.status==='big'){
-    if(det.automatic&&scanBoard()){toast('Cible recalée. Vérifie le dernier score.');return;}
+    if(det.automatic){beginSearch();return;}
     det.big++;
     if(det.big>=2){stabilize(true);P.ref.set(curF());det.big=0;det.rebase++;toast(det.rebase>=2?"Image instable : fixe le téléphone (trépied) et recalibre si la grille ne colle plus":"Image de référence mise à jour automatiquement : relance ta fléchette si besoin");}
     else toast('Grosse variation (main devant la cible ? lumière ?)');
@@ -1122,12 +1138,33 @@ function paintDebug(){
   for(let k=0;k<P.idxA.length;k++){const i=P.idxA[k];if(P.bin[i]){const j=i*4;d[j]=255;d[j+1]=40;d[j+2]=40;d[j+3]=170;}}
   P.dctx.putImageData(P.dimg,0,0);
 }
+// Comparer les secteurs clairs et foncés au modèle projeté, après stabilisation.
+function aligned(){
+  let pairs=0;
+  for(let i=0;i<20;i+=2)for(const r of [62,86,125,148]){
+    const sample=a=>{
+      const [x,y]=applyH(P.H,...boardPoint(a,r));
+      return P.curA[Math.round(y)*P.w+Math.round(x)];
+    };
+    if(sample(i*18+18)-sample(i*18)>25)pairs++;
+  }
+  return pairs>=25;
+}
 function tick(){
   if(screen!=='game'||src.type!=='camera'||!P.idx||!g)return;
   if(video.readyState<2)return;
   grab(P.cur);
   stabilize(!!det.needFull);det.needFull=false;
   const now=performance.now();
+  if(det.automatic&&!g.over){
+    if(!aligned()){
+      det.pending=null;det.had=false;
+      if(!det.lostSince)det.lostSince=now;
+      renderStatus();if(now-det.lostSince>900)beginSearch();
+      return;
+    }
+    det.lostSince=0;
+  }
   const fr=motionFrac(P.curA,P.prevA,P.idx,22),thr=Math.max(0.0025,det.noise*3+0.0015);
   if(fr>thr){det.pending=null;det.lastMotion=now;det.had=true;}
   else if(fr<0.02)det.noise=det.noise*0.97+fr*0.03;   // niveau de bruit de la caméra (faible lumière)
@@ -1147,6 +1184,7 @@ function renderStatus(){
   const b=$('#banner'),M=$('#bannerMain'),S=$('#bannerSub'),nm=esc(g.players[g.cur].name).toUpperCase();
   let c='',m='',s='';
   if(g.over){c='off';m='PARTIE TERMINÉE';}
+  else if(det.lostSince){c='mv';m='CIBLE EN MOUVEMENT';s='Comptage en pause';}
   else if(det.awaiting==='clear'){c='cl';m='RETIRE LES FLÈCHETTES';s='Dartix attend une cible vide';}
   else if(det.mode==='moving'){c='mv';m='MOUVEMENT…';s=(det.movingSince&&performance.now()-det.movingSince>5000)?'Image instable : fixe le téléphone, évite les reflets':'Analyse en cours';}
   else if(src.type==='photo'){m='MODE PHOTO';s='Charge la photo suivante ou touche la cible';}
@@ -1252,17 +1290,35 @@ function drawDarts(k){
     const t=dartLabel(d.num,d.mult);sctx.strokeText(t,x+9*dpr,y-4*dpr);sctx.fillText(t,x+9*dpr,y-4*dpr);
   });
 }
-let lastDraw=0;
+// Décaler uniquement le cadrage affiché en jeu, jamais la référence de détection.
+let lastDraw=0,displayX=0,displayY=0;
+function moveFrame(dx,dy){
+  if(searching){
+    if(view.w===1)setView(.1,.1,.8);
+    setView(view.x+dx*view.w*.02,view.y+dy*view.w*.02,view.w);
+  }else if(screen==='game'){
+    displayX=Math.max(-view.x/view.w,Math.min((1-view.w-view.x)/view.w,displayX+dx*.02));
+    displayY=Math.max(-view.y/view.w,Math.min((1-view.w-view.y)/view.w,displayY+dy*.02));
+  }else if(screen==='calib')setView(view.x+dx*view.w*.02,view.y+dy*view.w*.02,view.w);
+}
+$('#centerView').onclick=()=>{
+  displayX=displayY=0;
+  if(searching)resetView();else if(screen==='calib')fitTarget();
+};
 function frame(ts){
   requestAnimationFrame(frame);
   if(!src.el||screen==='setup'||ts-lastDraw<33)return;lastDraw=ts;
   if(!cw)layoutStage();
   const stab=screen==='game'&&src.type==='camera'&&P.w?view.w*src.w/P.w:0;
-  try{sctx.drawImage(srcEl(),view.x*src.w+(stab?det.sx*stab:0),view.y*src.h+(stab?det.sy*stab:0),view.w*src.w,view.h*src.h,0,0,cw,ch);}catch(e){return;}
+  const ox=screen==='game'?displayX:0,oy=screen==='game'?displayY:0;
+  sctx.resetTransform();sctx.clearRect(0,0,cw,ch);
+  try{sctx.drawImage(srcEl(),(view.x+ox*view.w)*src.w+(stab?det.sx*stab:0),(view.y+oy*view.h)*src.h+(stab?det.sy*stab:0),view.w*src.w,view.h*src.h,0,0,cw,ch);}catch(e){return;}
   const k=cw/P.w;
+  if(searching)return;
+  sctx.translate(-ox*cw,-oy*ch);
   if(screen==='calib'){computeH();drawBoard(k,true);drawHandles();drawLoupe();}
   else{
-    if(cfg.grid)drawBoard(k,false);
+    if(cfg.grid&&!det.lostSince)drawBoard(k,false);
     if(cfg.debug){sctx.globalAlpha=.6;sctx.drawImage(P.dbgCv,0,0,cw,ch);sctx.globalAlpha=1;}
     drawDarts(k);
     if(cfg.debug&&det.lastRaw){
@@ -1299,7 +1355,7 @@ stageWrap.addEventListener('pointerdown',e=>{
     try{stageWrap.setPointerCapture(e.pointerId);}catch(_){}
     renderCalibUI();e.preventDefault();
   }else if(screen==='game'&&cfg.tapMode&&P.Hinv&&g&&!g.over){
-    const [X,Y]=applyH(P.Hinv,nx*P.w,ny*P.h),s=scoreFromBoard(X,Y);
+    const [X,Y]=applyH(P.Hinv,(nx+displayX)*P.w,(ny+displayY)*P.h),s=scoreFromBoard(X,Y);
     registerDart({num:s.num,mult:s.mult,bx:X,by:Y,manual:true,onBoard:true});
   }
 });
@@ -1340,7 +1396,7 @@ function setFrozen(on){
 $('#calFreeze').addEventListener('click',()=>setFrozen(!src.frozen));
 $('#zoomReset').addEventListener('click',()=>setView(0,0,1));
 [['panL',-1,0],['panR',1,0],['panU',0,-1],['panD',0,1]].forEach(([id,dx,dy])=>{
-  const el=$('#'+id),step=()=>setView(view.x+dx*view.w*0.02,view.y+dy*view.w*0.02,view.w);   // 2 % de la vue par appui : pas fin
+  const el=$('#'+id),step=()=>moveFrame(dx,dy);   // 2 % de la vue par appui : pas fin
   let t1=0,t2=0;const stop=()=>{clearTimeout(t1);clearInterval(t2);};
   el.addEventListener('pointerdown',e=>{e.preventDefault();step();stop();t1=setTimeout(()=>{t2=setInterval(step,50);},400);});   // maintenir = déplacement continu
   ['pointerup','pointerleave','pointercancel'].forEach(ev=>el.addEventListener(ev,stop));
@@ -1358,34 +1414,71 @@ $('#hwZoom').addEventListener('change',async e=>{
 const SCREENS=['setup','calib','game'];
 function show(name){
   screen=name;
+  $('#framing').hidden=name==='game'&&src.type!=='camera';
   SCREENS.forEach(n=>{$('#screen_'+n).hidden=n!==name;});
   $('#banner').hidden=name!=='game';
   $('#stageCol').hidden=name==='setup';$('#layout').classList.toggle('two',name!=='setup');
   const idx=SCREENS.indexOf(name);$$('.steps li').forEach((li,i)=>{li.classList.toggle('on',i===idx);li.classList.toggle('done',i<idx);});
   if(name!=='setup')requestAnimationFrame(()=>{layoutStage();});
 }
-function scanBoard(){
+let searching=false,searchTimer,previousScan;
+function searchMode(on){
+  clearTimeout(searchTimer);
+  searching=on;previousScan=null;
+  $('#searchBox').hidden=!on;
+  $('#calNote').parentElement.hidden=on;
+  stageWrap.style.pointerEvents=on?'none':'';
+}
+function beginSearch(){
+  searchMode(true);setFrozen(false);resetView();allocProc();
+  drag=null;ptrs.clear();pinch=null;panning=null;det.pending=null;det.had=false;
+  show('calib');
+  $('#searchInfo').textContent='Stabilise le téléphone devant la cible.';
+  const check=()=>{
+    if(!searching||screen!=='calib')return;
+    if(video.readyState>=2&&scanBoard(true))return;
+    $('#searchInfo').textContent=previousScan?'Vérification de la position…':'Anneaux non reconnus. Nouvelle tentative automatique…';
+    searchTimer=setTimeout(check,750);
+  };
+  searchTimer=setTimeout(check,300);
+}
+$('#manualCal').onclick=()=>{
+  searchMode(false);cal.pts=defaultPts();cal.active=0;
+  calNote='Place les cinq repères sur la cible avant de valider.';
+  computeH();renderCalibUI();
+};
+$('#stopSearch').onclick=()=>{
+  if(g&&!confirm('Quitter la partie en cours ?'))return;
+  searchMode(false);video.srcObject?.getTracks().forEach(t=>t.stop());video.srcObject=null;
+  g=null;show('setup');
+};
+function scanBoard(confirmPosition=false){
   const c=document.createElement('canvas');
   c.width=PW;c.height=Math.round(PW*src.h/src.w);
   const ctx=c.getContext('2d',{willReadFrequently:true});
   ctx.drawImage(src.el,0,0,c.width,c.height);
   const H=locateBoard(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height);
-  if(!H)return false;
+  if(!H){previousScan=null;return false;}
+  if(confirmPosition){
+    const pts=CAL_BOARD.map(pair=>applyH(H,...pair));
+    const last=previousScan;previousScan=pts;
+    if(!last||pts.some(([x,y],i)=>Math.hypot(x-last[i][0],y-last[i][1])>7))return false;
+  }
   const w=.625,x=Math.max(0,Math.min(1-w,H[0][2]/PW-.375)),y=Math.max(0,Math.min(1-w,H[1][2]/c.height-.375));
   const points=CAL_BOARD.map(pair=>{
     const [u,v]=applyH(H,...pair);
     return [(u/PW-x)/w,(v/c.height-y)/w];
   });
   if(points.some(pair=>pair.some(a=>!Number.isFinite(a)||a<0||a>1)))return false;
-  setFrozen(false);Object.assign(view,{x,y,w,h:w});syncZoomUI();
+  searchMode(false);setFrozen(false);Object.assign(view,{x,y,w,h:w});syncZoomUI();
   cal.pts=points;cal.active=0;calNote='';
   cfg.mode='droite';cfg.tipDx=cfg.tipDy=0;
   validateCalib(true);
-  toast('Cible reconnue · Vérifie la grille avant de jouer',3500);
+  toast('Cible reconnue · Prêt à jouer',2500);
   return true;
 }
 $('#scanAgain').addEventListener('click',()=>{
-  if(!scanBoard())toast('Anneaux non reconnus. Utilise les cinq repères.',4000);
+  if(src.type==='camera')beginSearch();else if(!scanBoard())toast('Anneaux non reconnus. Utilise les cinq repères.',4000);
 });
 function enterCalib(){
   const s=loadCal();
@@ -1397,10 +1490,12 @@ function enterCalib(){
   setFrozen(false);syncZoomUI();cal.active=0;drag=null;show('calib');computeH();renderCalibUI();
 }
 function validateCalib(automatic=false){
+  displayX=displayY=0;
   det.automatic=automatic===true;
   allocProc();
   if(!computeH()){toast('Calibration impossible : les points sont mal placés');return;}
-  det.lastRaw=null;det.lastFix=null;
+  if(det.automatic&&!cfg.autoGridSet){cfg.grid=false;cfg.autoGridSet=true;saveCfg();}
+  det.lostSince=0;det.lastRaw=null;det.lastFix=null;
   prepareDetector();grab(P.ref);recRef();P.prev.set(P.ref);P.cur.set(P.ref);P.curA.set(P.ref);P.prevA.set(P.ref);det.sx=0;det.sy=0;det.movingSince=0;
   if(src.frozen){setFrozen(false);det.needFull=true;}   // l'image figée sert de référence ; le suivi recale ensuite le direct dessus
   if(src.type==='camera')saveCal();
@@ -1440,11 +1535,7 @@ $('#btnCam').addEventListener('click',async()=>{
   try{
     $('#btnCam').disabled=true;
     await startCamera();
-    toast('Recherche de la cible…');
-    await new Promise(resolve=>setTimeout(resolve,700));
-    if(screen==='setup'&&src.type==='camera'&&!scanBoard()){
-      enterCalib();calNote='Détection incertaine. Réessaie sur cible vide ou ajuste les cinq repères.';renderCalibUI();
-    }
+    if(screen==='setup'&&src.type==='camera')beginSearch();
   }
   catch(e){
     let m="Impossible d'ouvrir la caméra.";
@@ -1461,7 +1552,7 @@ $('#filePhoto').addEventListener('change',e=>{const f=e.target.files[0];e.target
 $('#ptBtns').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;cal.active=+b.dataset.i;renderCalibUI();});
 $('#calOk').addEventListener('click',validateCalib);
 $('#calPhoto').addEventListener('click',()=>$('#filePhoto').click());
-$('#calBack').addEventListener('click',()=>{setFrozen(false);if(g){show('game');render();}else show('setup');});
+$('#calBack').addEventListener('click',()=>{setFrozen(false);if(g&&src.type==='camera')beginSearch();else if(g){show('game');render();}else show('setup');});
 
 /* ---------- Écran Jeu ---------- */
 $('#btnUndo').addEventListener('click',undo);
@@ -1483,7 +1574,7 @@ $('#btnTip').addEventListener('click',()=>{
 });
 $('#btnTipReset').addEventListener('click',()=>{cfg.tipDx=0;cfg.tipDy=0;saveCfg();tipInfo();toast('Décalage remis à zéro');});
 $('#btnRef').addEventListener('click',()=>{if(src.type==='camera'){grab(P.cur);stabilize(true);}P.ref.set(curF());recRef();det.pending=null;det.had=false;det.big=0;toast('Image de référence mise à jour');});
-$('#btnRecal').addEventListener('click',()=>{$('#menu').hidden=true;if(src.type==='camera')calNote='';show('calib');renderCalibUI();});
+$('#btnRecal').addEventListener('click',()=>{$('#menu').hidden=true;if(src.type==='camera'){beginSearch();return;}show('calib');renderCalibUI();});
 let newArm=0;
 $('#btnNew').addEventListener('click',()=>{
   const b=$('#btnNew');
@@ -1498,6 +1589,8 @@ $('#statsClose').addEventListener('click',()=>{$('#stats').hidden=true;});
 $('#stats').addEventListener('click',e=>{if(e.target.id==='stats')$('#stats').hidden=true;});
 function newGameFlow(){$('#win').hidden=true;$('#menu').hidden=true;$('#stats').hidden=true;g=null;show('setup');renderSetup();}
 function syncSettingsUI(){
+  $('#tipMode').parentElement.hidden=!!det.automatic;
+  $('#tipInfo').parentElement.hidden=!!det.automatic;
   $('#sens').value=cfg.sens;$('#sensV').textContent=cfg.sens+'/5';$('#tipMode').value=cfg.mode;
   $('#chkVoice').checked=cfg.voice;$('#chkGrid').checked=cfg.grid;$('#chkTap').checked=cfg.tapMode;$('#chkDebug').checked=cfg.debug;$('#chkRec').checked=!!cfg.rec;recInfo();
   $('#btnVoice').textContent=cfg.voice?'🔊':'🔇';tipInfo();
@@ -1505,7 +1598,7 @@ function syncSettingsUI(){
 $('#sens').addEventListener('input',e=>{cfg.sens=+e.target.value;$('#sensV').textContent=cfg.sens+'/5';saveCfg();});
 $('#tipMode').addEventListener('change',e=>{cfg.mode=e.target.value;det.pending=null;det.lastRaw=null;cfg.tipDx=cfg.tipDy=0;saveCfg();tipInfo();});
 $('#chkVoice').addEventListener('change',e=>{cfg.voice=e.target.checked;syncSettingsUI();saveCfg();});
-$('#chkGrid').addEventListener('change',e=>{cfg.grid=e.target.checked;saveCfg();});
+$('#chkGrid').addEventListener('change',e=>{cfg.grid=e.target.checked;cfg.autoGridSet=true;saveCfg();});
 $('#chkTap').addEventListener('change',e=>{cfg.tapMode=e.target.checked;saveCfg();});
 $('#chkDebug').addEventListener('change',e=>{cfg.debug=e.target.checked;if(cfg.debug&&P.idx)paintDebug();saveCfg();});
 $('#btnVoice').addEventListener('click',()=>{cfg.voice=!cfg.voice;if(!cfg.voice&&'speechSynthesis' in window)try{speechSynthesis.cancel();}catch(e){}syncSettingsUI();saveCfg();});
@@ -1537,7 +1630,7 @@ $('#recExport').addEventListener('click',()=>{
   recConfirm();
   if(!rec.items.length){toast('Rien à exporter');return;}
   const used={};rec.items.forEach(o=>{if(o.before)used[o.before]=rec.imgs[o.before];if(o.after)used[o.after]=rec.imgs[o.after];});
-  const blob=new Blob([JSON.stringify({app:'Dartix',version:12,items:rec.items,images:used})],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'Dartix',version:13,items:rec.items,images:used})],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dartix-enregistrement-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 });
 idb().then(idbLoad).then(recInfo);
