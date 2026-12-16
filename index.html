@@ -148,9 +148,10 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
     <div class="panel stack" style="--c:var(--cy);order:2">
       <h2>Source de l'image</h2>
       <div class="row">
-        <button id="btnCam" class="btn big green solid">📷 Caméra</button>
+        <button id="btnCam" class="btn big green solid">📷 Caméra · Auto</button>
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
+      <p class="muted">V12 · Cible vide, téléphone vertical, 20 en haut. La caméra cherche les anneaux automatiquement.</p>
       <input id="filePhoto" type="file" accept="image/*" hidden>
       <div id="camErr" class="muted" style="color:var(--rd)" hidden></div>
       <div class="muted">La caméra demande une page en <b>https</b> (GitHub Pages par exemple). Le mode photo permet d'essayer avec des photos de ta cible prises sans bouger le téléphone.</div>
@@ -199,6 +200,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <div id="ptDesc" style="font-size:15px;font-weight:500"></div>
       </div>
       <div class="row">
+        <button class="btn" id="scanAgain">Détecter la cible</button>
         <button id="calOk" class="btn big green solid">Valider ✓</button>
         <button id="calPhoto" class="btn" hidden>Changer de photo</button>
         <button id="calBack" class="btn">Retour</button>
@@ -283,7 +285,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <h3>Détection</h3>
       <div class="line"><span>Sensibilité <b id="sensV"></b></span><input id="sens" type="range" min="1" max="5" step="1"></div>
       <div class="line"><span>Pointe de la fléchette</span>
-        <select id="tipMode"><option value="auto">Auto</option><option value="bas">Extrémité basse</option><option value="haut">Extrémité haute</option><option value="gauche">Extrémité gauche</option><option value="droite">Extrémité droite</option><option value="centre">Centre de la forme</option></select></div>
+        <select id="tipMode"><option value="auto">Auto</option><option value="bas">Extrémité basse</option><option value="haut">Extrémité haute</option><option value="gauche">Extrémité gauche</option><option value="droite">Extrémité droite (vue de côté · v12)</option><option value="centre">Centre de la forme</option></select></div>
       <div class="stack" style="gap:6px;border:1px dashed var(--line);border-radius:12px;padding:10px">
         <b style="font-size:13px">Étalonner la pointe</b>
         <span class="muted">Si les fléchettes sont comptées trop près d'un côté (la pointe fine est parfois invisible) : lance une fléchette dans le 50 (la bulle), attends la détection, puis touche le bouton.</span>
@@ -546,6 +548,127 @@ function extendTip(b,pix,cur,ref,delta,lowT,W,Hh,bx,sign,maxLen,bufs,hint){
   }
   if(bestK>2&&cnt>=6){b.x=bx_;b.y=by_;b.ext=bestK;}
 }
+// Le corps (laiton) de la fléchette ressemble parfois à la cible : la forme est coupée en deux. On suit l'axe au-delà de la forme en acceptant des trous.
+function bridgeTip(b,bin,W,Hh,bx,ux,uy,zs){
+  const lat=Math.max(12,Math.round(6*zs)),maxGap=Math.round(35*zs),maxTot=Math.round(1.3*b.L);
+  let off=0,gap=0,last=null,x0=b.x,y0=b.y;
+  const nx=-uy,ny=ux;
+  for(let s=1;s<=maxTot;s++){
+    const cx=x0+ux*s+nx*off,cy=y0+uy*s+ny*off;let c=0,m=0,bxm=0,bym=0;
+    for(let o=-lat;o<=lat;o++){const x=Math.round(cx+nx*o),y=Math.round(cy+ny*o);if(x<bx[0]||x>=bx[2]||y<bx[1]||y>=bx[3])continue;if(bin[y*W+x]){c++;m+=o;bxm=x;bym=y;}}
+    if(c){const mo=m/c;off+=Math.max(-2,Math.min(2,mo*0.5));gap=0;last=[cx+nx*mo,cy+ny*mo,s];}
+    else if(++gap>maxGap)break;
+  }
+  if(last&&last[2]>=3){b.x=last[0];b.y=last[1];b.ext=(b.ext||0)+last[2];b.bridged=last[2];}
+}
+// Modèle de cible verticale vue de côté, coordonnées en rayons de double.
+function locateBoard(rgb,w,h,stride=4){
+ if(h<w*1.25)return null;
+ const n=w*h,light=new Float32Array(n),color=new Float32Array(n);
+ for(let i=0,j=0;i<n;i++,j+=stride){
+  const r=rgb[j],g=rgb[j+1],b=rgb[j+2];
+  light[i]=Math.max(-1,Math.min(1,(r+g-163)/113));
+  color[i]=Math.max(-1,Math.min(1,(r-g*1.32)/55))*(Math.max(r,g)>32&&b<Math.max(r,g)*.92?1:0);
+ }
+ const coarse=[],fine=[],rings=[];
+ for(let k=0;k<20;k++){
+  const sign=k%2?1:-1;
+  for(const r of [78,132]){
+   coarse.push([...boardPoint(k*18,r/170),sign,light]);
+   for(const a of [-7,-4,0,4,7])fine.push([...boardPoint(k*18+a,r/170),sign,light]);
+  }
+  for(const r of [103,166])for(const a of [-6,-3,0,3,6])rings.push([...boardPoint(k*18+a,r/170),-sign,color]);
+ }
+ function measure(p,list){
+  const [cx,cy,a,b,c,d,e,f]=p;let sum=0;
+  for(let i=0;i<list.length;i++){
+   const t=list[i],x=t[0],y=t[1],z=1+e*x+f*y;
+   const u=Math.round(cx+(a*x+b*y)/z),v=Math.round(cy+(c*x+d*y)/z);
+   if(u>=0&&u<w&&v>=0&&v<h)sum+=t[2]*t[3][v*w+u];
+  }
+  return sum/list.length;
+ }
+ let best=-1,p;
+ for(let d=145;d<=280;d+=10){
+  const offsets=coarse.map(([x,y])=>Math.round(d*.45*x/(1-.22*x))+w*Math.round(d*(.09*x+y)/(1-.22*x)));
+  for(let y=d;y<h-d;y+=6)for(let x=80;x<w-90;x+=5){
+   const base=y*w+x;let sum=0;
+   for(let j=0;j<40;j+=4)sum+=light[base+offsets[j+2]]+light[base+offsets[j+3]]-light[base+offsets[j]]-light[base+offsets[j+1]];
+   if(sum>best*40){best=sum/40;p=[x,y,d*.45,0,d*.09,d,-.22,0]}
+  }
+ }
+ if(best<.52)return null;
+ const quality=q=>measure(q,fine)+measure(q,rings)*.85;
+ best=quality(p);
+ const seed=p;for(let d=145;d<=280;d+=3){const q=[seed[0],seed[1],d*.45,0,d*.09,d,-.22,0],s=quality(q);if(s>best){best=s;p=q}}
+ for(const step of [6,4,2,1,.5,.25])for(let pass=0;pass<4;pass++)for(let j=0;j<8;j++){
+  const base=p[j];
+  for(const k of [-1,1]){
+   const q=p.slice();q[j]=base+k*step/(j>=6?200:1);
+   const s=quality(q);if(s>best){p=q;best=s}
+  }
+ }
+ const [u,v,a,b,c,d,e,f]=p;
+ if(measure(p,fine)<.56||measure(p,rings)<.36)return null;
+ return [[(a+u*e)/170,(b+u*f)/170,u],[(c+v*e)/170,(d+v*f)/170,v],[e/170,f/170,1]];
+}
+
+function validOffset(dx,dy){
+  return Number.isFinite(dx)&&Number.isFinite(dy)&&Math.abs(dx)<=12&&Math.abs(dy)<=12;
+}
+// Vue latérale, pointe à droite. Cherche les centres des bandes de pixels modifiés,
+// vote pour un axe commun puis ajuste une droite sur les points proches de cet axe.
+function sideTip(cur,ref,W,H,bx,delta){
+ const points=[],rows=new Uint16Array(H),[left,top,right,bottom]=bx;
+ for(let x=left;x<right;x+=2){
+  let start=top;
+  for(let y=top;y<bottom;y++){
+   const k=y*W+x;
+   if(Math.abs(cur[k]-ref[k]-delta)>32)continue;
+   const h=y-start;
+   if(h>=4&&h<=26)points.push([x,(start+y-1)/2,h]);
+   start=y+1;
+  }
+ }
+ if(points.length<20||points.length>4000)return null;
+ let best=0,m,b;
+ for(let j=-50;j<=50;j++){
+  const a=j/100;rows.fill(0);
+  for(const [x,y] of points){
+   const t=Math.round(y-a*(x-W/2));
+   for(let i=Math.max(0,t-3);i<=Math.min(H-1,t+3);i++){
+    const v=++rows[i];if(v>best){best=v;m=a;b=i-a*W/2;}
+   }
+  }
+ }
+ if(best<18)return null;
+ let line=points.filter(([x,y])=>Math.abs(y-m*x-b)<5);
+ for(let j=0;j<2;j++){
+  let X=0,Y=0,XX=0,XY=0,n=line.length;
+  for(const [x,y] of line){X+=x;Y+=y;XX+=x*x;XY+=x*y}
+  if(n<15||XX*n<=X*X)return null;
+  m=(XY*n-X*Y)/(XX*n-X*X);b=(Y-m*X)/n;
+  line=points.filter(([x,y])=>Math.abs(y-m*x-b)<4);
+ }
+ if(line.length<15)return null;
+ let x=line[0][0],count=0,max=0,last=x;
+ for(const [u] of line){if(u-last>58)count=0;last=u;if(++count>max){max=count;x=u}}
+ if(max<15)return null;
+ // Recherche de la pointe fine après une zone noire du plateau.
+ let end=x,run=0;
+ for(let u=x+1;u<Math.min(right,x+46);u++){
+   const y=Math.round(m*u+b);let hits=0;
+   for(let v=y-4;v<=y+4;v++){
+     const k=v*W+u;
+     if(cur[k]<85&&ref[k]+delta-cur[k]>16)hits++;
+   }
+   run=hits>=2?run+1:0;
+   if(run>=3)end=u;
+ }
+ if(end-x<14)end=x;
+ return [end,m*end+b,m,b,best];
+}
+
 function detectDart(o){
   const {cur,ref,idx,idxA,core,bx,W,H,T,minA,maxA,mode,bufs}=o;
   let tol=null;
@@ -555,9 +678,22 @@ function detectDart(o){
   const comps=labelBlobs(bufs.bin,bufs.dil,W,H,bx,bufs.labels,bufs.stack);
   // on ne garde que les formes qui touchent la cible (la zone élargie sert à voir l'ailette hors cible)
   const good=comps.filter(c=>c.pix.length>=minA&&(!core||c.pix.some(p=>core[p])));
-  if(!good.length)return {status:'none',diff:d};
+  if(!good.length){
+    // Silhouette coupée en fragments sur les cases noires.
+    if(o.lateral&&mode==='droite'&&d.cnt>minA*2){
+      const line=sideTip(cur,ref,W,H,bx,d.delta);
+      if(line&&line[4]>=35&&core&&core[Math.round(line[1])*W+line[0]])
+        return {status:'dart',tip:line.slice(0,2),side:true,area:d.cnt,diff:d};
+    }
+    return {status:'none',diff:d};
+  }
   const top=good[0];
   if(top.pix.length>maxA)return {status:'big',diff:d,area:top.pix.length};
+  if(mode==='droite'){
+    const line=sideTip(cur,ref,W,H,bx,d.delta);
+    if(line&&(!core||core[Math.round(line[1])*W+line[0]]))
+      return {status:'dart',tip:line.slice(0,2),side:true,area:top.pix.length,diff:d};
+  }
   let band=null;   // la croissance (seuil bas, sans tolérance) reste dans une bande de 8 px autour de la forme : récupère la pointe fine sans suivre les fils
   if(bufs.band){bufs.bin2.fill(0);for(let i=0;i<top.pix.length;i++)bufs.bin2[top.pix[i]]=1;dilate(bufs.bin2,W,H,Math.min(16,Math.round(6*(bufs.zs||1))),bufs.tmp,bufs.band,bx);band=bufs.band;}
   const pix=growBlob(top.pix,cur,ref,d.delta,T*0.4,W,H,bx,bufs.labels,bufs.stack,null,band);
@@ -566,6 +702,10 @@ function detectDart(o){
   if(b.other&&b.elong>=2){
     let sg=0;for(let i=0;i<pix.length;i+=3){const q=pix[i];sg+=cur[q]-ref[q]-d.delta;}
     extendTip(b,pix,cur,ref,d.delta,Math.min(T*0.5,16),W,H,bx,sg<0?-1:1,Math.min(0.7*b.L,100*(bufs.zs||1)),bufs,(()=>{const c=o.camDir&&o.camDir(b.mx,b.my);return c?[-c[0],-c[1]]:null;})());
+    if(mode==='auto'||mode==='droite'||mode==='gauche'||mode==='haut'||mode==='bas'){
+      const dx0=b.x-b.other[0],dy0=b.y-b.other[1],ln=Math.hypot(dx0,dy0);
+      if(ln>=4)bridgeTip(b,bufs.bin,W,H,bx,dx0/ln,dy0/ln,bufs.zs||1);
+    }
   }
   return {status:'dart',tip:[b.x,b.y],blob:b,area:top.pix.length,diff:d};
 }
@@ -640,6 +780,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const THR=[48,38,30,24,18],PW=640;
 const cfg={start:501,doubleOut:true,names:['Joueur 1','Joueur 2'],sens:3,mode:'auto',voice:true,grid:true,debug:false,tapMode:false,tipDx:0,tipDy:0,rec:false};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('fl_cfg')||'{}'));}catch(e){}
+if(!validOffset(cfg.tipDx,cfg.tipDy)){cfg.tipDx=0;cfg.tipDy=0;}   // un décalage de pointe aberrant (mauvais réglage « dans le Bull ») fausse tous les scores
 const saveCfg=()=>{try{localStorage.setItem('fl_cfg',JSON.stringify(cfg));}catch(e){}};
 
 /* ---------- Point d'accroche pour un afficheur (ESP32, etc.) ----------
@@ -828,13 +969,18 @@ const undoStack=[];
 const pushUndo=()=>{undoStack.push(JSON.stringify(g));if(undoStack.length>60)undoStack.shift();};
 function startGame(){
   g=newGame({start:cfg.start,doubleOut:cfg.doubleOut,names:cfg.names});
-  undoStack.length=0;det.awaiting='dart';det.switched=false;det.skip=false;det.had=false;
+  det.pending=null;undoStack.length=0;det.awaiting='dart';det.switched=false;det.skip=false;det.had=false;
   emit('gameStart',{start:cfg.start,doubleOut:cfg.doubleOut,players:cfg.names});
   say(`Partie de ${cfg.start}. ${g.players[0].name}, à toi.`);
 }
 function registerDart(d){
   if(!g||g.over)return;
   if(g.turnEnded){toast('Tour terminé : retire les fléchettes');return;}
+  if(d.manual&&src.type==='camera'){
+    grab(P.cur);stabilize(true);
+    P.ref.set(curF());P.prevA.set(curF());recRef();
+    det.had=false;det.pending=null;det.skip=false;
+  }
   pushUndo();
   const r=addDart(g,d);
   beep(d.mult===3?1320:d.mult===2?1100:880);try{navigator.vibrate&&navigator.vibrate(35);}catch(e){}
@@ -858,6 +1004,7 @@ function syncAwaiting(){
 }
 function switchPlayer(removalPending,noUndo){
   if(g.over)return;
+  det.pending=null;det.had=false;
   if(!noUndo)pushUndo();nextTurn(g);
   det.awaiting=removalPending?'clear':'dart';det.switched=removalPending;
   const p=g.players[g.cur];
@@ -875,13 +1022,14 @@ function onNext(){
   recRef();
 }
 function onClearDetected(){
-  P.ref.set(curF());recRef();
+  if(!det.automatic||!scanBoard()){P.ref.set(curF());recRef();}
   if(det.switched){det.awaiting='dart';det.switched=false;render();return;}
   if(g.turnEnded&&!g.over)switchPlayer(false,true);else det.awaiting='dart';
 }
 function undo(){
   if(!undoStack.length){toast('Rien à annuler');return;}
   const lastDart=g.turnDarts[g.turnDarts.length-1];
+  det.pending=null;det.had=false;
   g=JSON.parse(undoStack.pop());
   det.skip=!!(lastDart&&!lastDart.manual&&lastDart.onBoard&&src.type==='camera');
   det.switched=false;det.awaiting=(g.turnEnded&&!g.over&&g.onBoard>0&&src.type==='camera')?'clear':'dart';
@@ -889,6 +1037,7 @@ function undo(){
   $('#win').hidden=true;render();
 }
 function editDart(i,d){
+  det.pending=null;
   pushUndo();
   const old=g.turnDarts[i];if(old&&old.rec!=null)recTruth(old.rec,d===null?{num:0,mult:0,absent:true}:{num:d.num,mult:d.mult});
   const darts=g.turnDarts.map(x=>({...x}));
@@ -899,16 +1048,39 @@ function editDart(i,d){
 
 /* ---------- Détection ---------- */
 function handleSettled(){
+  const pending=det.pending;
+  det.pending=null;
   if(det.skip){P.ref.set(curF());det.skip=false;toast('Image de référence mise à jour');return;}
   const C=curF();
-  const res=detectDart({camDir:P.camDir,cur:C,ref:P.ref,idx:P.idx,idxA:P.idxA,core:P.core,bx:P.bx,W:P.w,H:P.h,T:THR[cfg.sens-1],minA:P.minA,maxA:P.maxA,mode:cfg.mode,bufs:P});
+  const res=detectDart({lateral:det.automatic,camDir:P.camDir,cur:C,ref:P.ref,idx:P.idx,idxA:P.idxA,core:P.core,bx:P.bx,W:P.w,H:P.h,T:THR[cfg.sens-1],minA:P.minA,maxA:P.maxA,mode:cfg.mode,bufs:P});
   det.last=res;
+  if(det.automatic&&det.awaiting==='dart'&&res.status==='dart'){
+    // Un retrait éclaircit la cible. Une variation ambiguë exige une vérification.
+    let lighter=0,darker=0;
+    for(const k of P.idxA){
+      const diff=C[k]-P.ref[k]-res.diff.delta;
+      if(diff>35)lighter++;else if(diff< -35)darker++;
+    }
+    if(lighter>darker){
+      P.ref.set(C);recRef();toast('Retrait ou mouvement ambigu. Vérifie le score.',3500);return;
+    }
+  }
   if(cfg.debug)paintDebug();
   if(!g||g.over)return;
-  if(det.awaiting==='clear'){if(res.status!=='none'){det.big=0;onClearDetected();}return;}
+  if(det.awaiting==='clear'){
+    if(res.status!=='none'){
+      if(!pending){
+        det.pending={clear:true,time:performance.now(),frame:video.currentTime};
+        det.had=true;return;
+      }
+      det.big=0;onClearDetected();
+    }
+    return;
+  }
   if(g.turnEnded)return;
-  if(res.status==='none'){P.ref.set(C);toast("Aucune fléchette détectée. Utilise « + Fléchette » si elle est bien plantée.");return;}
+  if(res.status==='none'){P.ref.set(C);recRef();toast("Aucune fléchette détectée. Utilise « + Fléchette » si elle est bien plantée.");return;}
   if(res.status==='big'){
+    if(det.automatic&&scanBoard()){toast('Cible recalée. Vérifie le dernier score.');return;}
     det.big++;
     if(det.big>=2){stabilize(true);P.ref.set(curF());det.big=0;det.rebase++;toast(det.rebase>=2?"Image instable : fixe le téléphone (trépied) et recalibre si la grille ne colle plus":"Image de référence mise à jour automatiquement : relance ta fléchette si besoin");}
     else toast('Grosse variation (main devant la cible ? lumière ?)');
@@ -916,9 +1088,29 @@ function handleSettled(){
   }
   det.rebase=0;
   det.big=0;
+  const [x,y]=applyH(P.Hinv,res.tip[0]+0.5+cfg.tipDx,res.tip[1]+0.5+cfg.tipDy);
+  const score=scoreFromBoard(x,y);
+  // Deux observations espacées, dans la même zone et à moins de 4 mm.
+  if(!pending||pending.clear){
+    det.pending={x,y,score,time:performance.now(),frame:video.currentTime};
+    det.had=true;
+    return;
+  }
+  if(!Number.isFinite(x+y+pending.x+pending.y)||Math.hypot(x-pending.x,y-pending.y)>4||
+     score.num!==pending.score.num||score.mult!==pending.score.mult){
+    P.ref.set(C);recRef();
+    toast('Impact incertain. Vérifie la cible et saisis le score avec + Fléchette.',4500);
+    return;
+  }
+  // Près du centre, la largeur d’une case approche la marge entre images.
+  if(det.automatic&&score.r<2*RING.outer){
+    P.ref.set(C);recRef();
+    toast('Zone centrale incertaine. Saisis le score avec + Fléchette.',5000);
+    return;
+  }
   det.lastRaw=res.tip;
   const fx=res.tip[0]+0.5+cfg.tipDx,fy=res.tip[1]+0.5+cfg.tipDy;det.lastFix=[fx,fy];
-  const [X,Y]=applyH(P.Hinv,fx,fy),s=scoreFromBoard(X,Y);
+  const X=x,Y=y,s=score;
   P.ref.set(C);
   let rid;
   if(cfg.rec){const after=recShot();rid=recAdd({before:rec.ref,after,det:{raw:res.tip,fix:[fx,fy],shift:[det.sx,det.sy],status:res.status},detected:{num:s.num,mult:s.mult}});rec.ref=after;}
@@ -937,12 +1129,12 @@ function tick(){
   stabilize(!!det.needFull);det.needFull=false;
   const now=performance.now();
   const fr=motionFrac(P.curA,P.prevA,P.idx,22),thr=Math.max(0.0025,det.noise*3+0.0015);
-  if(fr>thr){det.lastMotion=now;det.had=true;}
+  if(fr>thr){det.pending=null;det.lastMotion=now;det.had=true;}
   else if(fr<0.02)det.noise=det.noise*0.97+fr*0.03;   // niveau de bruit de la caméra (faible lumière)
   det.mode=(now-det.lastMotion<650&&det.had)?'moving':'idle';
   if(det.mode==='moving'){if(!det.movingSince)det.movingSince=now;}else det.movingSince=0;
   const need=det.awaiting==='clear'?1400:650;
-  if(det.had&&now-det.lastMotion>need){det.had=false;if(!g.over)handleSettled();}
+  if(det.had&&now-det.lastMotion>need&&(!det.pending||(now-det.pending.time>=150&&video.currentTime!==det.pending.frame))){det.had=false;if(!g.over)handleSettled();}
   P.prevA.set(P.curA);
   if(cfg.debug)paintDebug();
   renderStatus();
@@ -1172,6 +1364,29 @@ function show(name){
   const idx=SCREENS.indexOf(name);$$('.steps li').forEach((li,i)=>{li.classList.toggle('on',i===idx);li.classList.toggle('done',i<idx);});
   if(name!=='setup')requestAnimationFrame(()=>{layoutStage();});
 }
+function scanBoard(){
+  const c=document.createElement('canvas');
+  c.width=PW;c.height=Math.round(PW*src.h/src.w);
+  const ctx=c.getContext('2d',{willReadFrequently:true});
+  ctx.drawImage(src.el,0,0,c.width,c.height);
+  const H=locateBoard(ctx.getImageData(0,0,c.width,c.height).data,c.width,c.height);
+  if(!H)return false;
+  const w=.625,x=Math.max(0,Math.min(1-w,H[0][2]/PW-.375)),y=Math.max(0,Math.min(1-w,H[1][2]/c.height-.375));
+  const points=CAL_BOARD.map(pair=>{
+    const [u,v]=applyH(H,...pair);
+    return [(u/PW-x)/w,(v/c.height-y)/w];
+  });
+  if(points.some(pair=>pair.some(a=>!Number.isFinite(a)||a<0||a>1)))return false;
+  setFrozen(false);Object.assign(view,{x,y,w,h:w});syncZoomUI();
+  cal.pts=points;cal.active=0;calNote='';
+  cfg.mode='droite';cfg.tipDx=cfg.tipDy=0;
+  validateCalib(true);
+  toast('Cible reconnue · Vérifie la grille avant de jouer',3500);
+  return true;
+}
+$('#scanAgain').addEventListener('click',()=>{
+  if(!scanBoard())toast('Anneaux non reconnus. Utilise les cinq repères.',4000);
+});
 function enterCalib(){
   const s=loadCal();
   if(s&&src.type==='camera'&&Math.abs(s.aspect-src.w/src.h)<0.02){
@@ -1181,14 +1396,16 @@ function enterCalib(){
   }else{resetView();allocProc();cal.pts=defaultPts();calNote='';}
   setFrozen(false);syncZoomUI();cal.active=0;drag=null;show('calib');computeH();renderCalibUI();
 }
-function validateCalib(){
+function validateCalib(automatic=false){
+  det.automatic=automatic===true;
   allocProc();
   if(!computeH()){toast('Calibration impossible : les points sont mal placés');return;}
+  det.lastRaw=null;det.lastFix=null;
   prepareDetector();grab(P.ref);recRef();P.prev.set(P.ref);P.cur.set(P.ref);P.curA.set(P.ref);P.prevA.set(P.ref);det.sx=0;det.sy=0;det.movingSince=0;
   if(src.frozen){setFrozen(false);det.needFull=true;}   // l'image figée sert de référence ; le suivi recale ensuite le direct dessus
   if(src.type==='camera')saveCal();
   if(!g)startGame();
-  det.had=false;det.big=0;
+  det.pending=null;det.had=false;det.big=0;
   if(cfg.tapMode===false&&src.type==='photo'){cfg.tapMode=true;}
   syncSettingsUI();show('game');render();wake();
 }
@@ -1220,14 +1437,22 @@ function cleanNames(){cfg.names=cfg.names.map((n,i)=>(n||'').trim()||('Joueur '+
 function unlockAudio(){beep(1,.001);try{if(actx&&actx.state==='suspended')actx.resume();}catch(e){}try{if('speechSynthesis' in window&&cfg.voice)speechSynthesis.speak(new SpeechSynthesisUtterance(''));}catch(e){}}
 $('#btnCam').addEventListener('click',async()=>{
   cleanNames();unlockAudio();const err=$('#camErr');err.hidden=true;g=null;
-  try{await startCamera();enterCalib();}
+  try{
+    $('#btnCam').disabled=true;
+    await startCamera();
+    toast('Recherche de la cible…');
+    await new Promise(resolve=>setTimeout(resolve,700));
+    if(screen==='setup'&&src.type==='camera'&&!scanBoard()){
+      enterCalib();calNote='Détection incertaine. Réessaie sur cible vide ou ajuste les cinq repères.';renderCalibUI();
+    }
+  }
   catch(e){
     let m="Impossible d'ouvrir la caméra.";
     if(!window.isSecureContext)m='La caméra exige une page en https (ou localhost). Héberge la page, par exemple sur GitHub Pages.';
     else if(e&&e.name==='NotAllowedError')m="Accès à la caméra refusé. Autorise-la dans le navigateur (dans un aperçu intégré, elle peut être bloquée : utilise alors le mode photo ou la page hébergée).";
     else if(e&&(e.name==='NotFoundError'||e.message==='nocam'))m="Aucune caméra trouvée sur cet appareil.";
     err.textContent=m;err.hidden=false;
-  }
+  } finally{$('#btnCam').disabled=false;}
 });
 $('#btnPhoto').addEventListener('click',()=>{cleanNames();unlockAudio();g=null;$('#filePhoto').click();});
 $('#filePhoto').addEventListener('change',e=>{const f=e.target.files[0];e.target.value='';onPhotoChosen(f);});
@@ -1248,11 +1473,16 @@ function tipInfo(){$('#tipInfo').textContent=(cfg.tipDx||cfg.tipDy)?`Décalage a
 $('#btnTip').addEventListener('click',()=>{
   if(!det.lastRaw||!P.H){toast("Lance d'abord une fléchette dans le 50 et attends la détection");return;}
   const [bx,by]=applyH(P.H,0,0);
-  cfg.tipDx=bx-0.5-det.lastRaw[0];cfg.tipDy=by-0.5-det.lastRaw[1];saveCfg();tipInfo();
+  const dx=bx-0.5-det.lastRaw[0],dy=by-0.5-det.lastRaw[1];
+  if(!validOffset(dx,dy)){
+    toast('Écart supérieur à 12 px. Réglage refusé. Vérifie la grille et la dernière pointe détectée.',5000);
+    return;
+  }
+  cfg.tipDx=dx;cfg.tipDy=dy;saveCfg();tipInfo();
   toast('Pointe étalonnée : retire la fléchette et continue');
 });
 $('#btnTipReset').addEventListener('click',()=>{cfg.tipDx=0;cfg.tipDy=0;saveCfg();tipInfo();toast('Décalage remis à zéro');});
-$('#btnRef').addEventListener('click',()=>{if(src.type==='camera'){grab(P.cur);stabilize(true);}P.ref.set(curF());recRef();det.had=false;det.big=0;toast('Image de référence mise à jour');});
+$('#btnRef').addEventListener('click',()=>{if(src.type==='camera'){grab(P.cur);stabilize(true);}P.ref.set(curF());recRef();det.pending=null;det.had=false;det.big=0;toast('Image de référence mise à jour');});
 $('#btnRecal').addEventListener('click',()=>{$('#menu').hidden=true;if(src.type==='camera')calNote='';show('calib');renderCalibUI();});
 let newArm=0;
 $('#btnNew').addEventListener('click',()=>{
@@ -1273,7 +1503,7 @@ function syncSettingsUI(){
   $('#btnVoice').textContent=cfg.voice?'🔊':'🔇';tipInfo();
 }
 $('#sens').addEventListener('input',e=>{cfg.sens=+e.target.value;$('#sensV').textContent=cfg.sens+'/5';saveCfg();});
-$('#tipMode').addEventListener('change',e=>{cfg.mode=e.target.value;saveCfg();});
+$('#tipMode').addEventListener('change',e=>{cfg.mode=e.target.value;det.pending=null;det.lastRaw=null;cfg.tipDx=cfg.tipDy=0;saveCfg();tipInfo();});
 $('#chkVoice').addEventListener('change',e=>{cfg.voice=e.target.checked;syncSettingsUI();saveCfg();});
 $('#chkGrid').addEventListener('change',e=>{cfg.grid=e.target.checked;saveCfg();});
 $('#chkTap').addEventListener('change',e=>{cfg.tapMode=e.target.checked;saveCfg();});
@@ -1307,7 +1537,7 @@ $('#recExport').addEventListener('click',()=>{
   recConfirm();
   if(!rec.items.length){toast('Rien à exporter');return;}
   const used={};rec.items.forEach(o=>{if(o.before)used[o.before]=rec.imgs[o.before];if(o.after)used[o.after]=rec.imgs[o.after];});
-  const blob=new Blob([JSON.stringify({app:'Dartix',version:8,items:rec.items,images:used})],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'Dartix',version:12,items:rec.items,images:used})],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dartix-enregistrement-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 });
 idb().then(idbLoad).then(recInfo);
