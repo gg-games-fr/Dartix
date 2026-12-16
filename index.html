@@ -159,7 +159,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnCam" class="btn big green solid">📷 Caméra · Auto</button>
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
-      <p class="muted">V15 · Cible vide, téléphone vertical, 20 en haut. La caméra cherche les anneaux automatiquement.</p>
+      <p class="muted">V16 · Cible vide, téléphone vertical, 20 en haut. La caméra cherche les anneaux automatiquement.</p>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Ajouter les photos avant/après au journal local</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
       <div id="camErr" class="muted" style="color:var(--rd)" hidden></div>
@@ -300,6 +300,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
     <h3>Quel score au centre ?</h3>
     <canvas id="closeup" width="420" height="300" style="width:100%;max-height:36vh;object-fit:contain"></canvas>
     <div class="row"><button id="c25" class="btn big green">25</button><button id="c50" class="btn big red">50</button></div>
+    <div class="row" id="nearScores"></div>
     <div class="row"><button id="cOther" class="btn">Autre score</button><button id="cCancel" class="btn">Ignorer</button></div>
   </div>
 </div>
@@ -721,13 +722,20 @@ function validOffset(dx,dy){
 }
 // Vue latérale, pointe à droite. Cherche les centres des bandes de pixels modifiés,
 // vote pour un axe commun puis ajuste une droite sur les points proches de cet axe.
-function sideTip(cur,ref,W,H,bx,delta){
+// Sur fond sombre, conserver les écarts faibles uniquement si les
+// deux pixels voisins de la colonne confirment la silhouette.
+function darkStroke(cur,ref,k,delta){
+ const bg=ref[k]+delta;
+ return bg<85&&bg-cur[k]>10&&cur[k]<55;
+}
+function sideTip(cur,ref,W,H,bx,delta,low=false){
  const points=[],rows=new Uint16Array(H),[left,top,right,bottom]=bx;
  for(let x=left;x<right;x+=2){
   let start=top;
   for(let y=top;y<bottom;y++){
    const k=y*W+x;
-   if(Math.abs(cur[k]-ref[k]-delta)>32)continue;
+   if(Math.abs(cur[k]-ref[k]-delta)>32||
+      (low&&darkStroke(cur,ref,k,delta)&&darkStroke(cur,ref,k-W,delta)&&darkStroke(cur,ref,k+W,delta)))continue;
    const h=y-start;
    if(h>=4&&h<=26)points.push([x,(start+y-1)/2,h]);
    start=y+1;
@@ -763,7 +771,7 @@ function sideTip(cur,ref,W,H,bx,delta){
    const y=Math.round(m*u+b);let hits=0;
    for(let v=y-4;v<=y+4;v++){
      const k=v*W+u;
-     if(cur[k]<85&&ref[k]+delta-cur[k]>16)hits++;
+     if(cur[k]<85&&(ref[k]+delta-cur[k]>16||low&&darkStroke(cur,ref,k,delta)))hits++;
    }
    run=hits>=2?run+1:0;
    if(run>=3)end=u;
@@ -1199,6 +1207,33 @@ function handleSettled(){
     const box=bboxOfCircle(P.H,190,P.w,P.h);
     const line=sideTip(P.detail,P.detailRef,P.w,P.h,[l,Math.max(t,box[1]-45),r,Math.min(b,box[3]+45)],res.diff.delta);
     res.fine=line;
+    if(res.status==='none'&&res.diff.cnt>P.minA&&line){
+      const roi=[l,Math.max(t,box[1]-45),r,Math.min(b,box[3]+45)];
+      const detail=sideTip(P.detail,P.detailRef,P.w,P.h,roi,res.diff.delta,true);
+      const axis=sideTip(C,P.ref,P.w,P.h,roi,res.diff.delta,true);
+      // Seconde lecture uniquement en cas d'échec. Vérifier la direction
+      // du changement le long du corps pour écarter un retrait.
+      if(detail&&axis&&Math.min(detail[4],axis[4])>=25&&
+         Math.hypot(detail[0]-axis[0],detail[1]-axis[1])<2.5&&
+         Math.abs(detail[2]-axis[2])<.04&&Math.hypot(line[0]-detail[0],line[1]-detail[1])<6){
+        const [u,v,m,q]=detail;
+        let dark=0,light=0;
+        for(let x=Math.max(l,u-110);x<=u;x++){
+          const y=Math.round(m*x+q);
+          if(y<t+3||y>=b-3)continue;
+          const i=y*P.w+x,d=P.detailRef[i]+res.diff.delta-P.detail[i];
+          if(d>12)dark++;
+          if(d< -12)light++;
+        }
+        const [X,Y]=applyH(P.Hinv,u+.5,v+.5);
+        if(dark>=30&&dark>light*.8&&P.core[Math.round(v)*P.w+u]){
+          res.candidate=detail;
+        }
+        if(res.candidate&&dark>2*light&&safeCenter(X,Y)&&Math.hypot(X,Y)>2*RING.outer){
+          res.status='dart';res.tip=[u,v];res.fine=detail;res.side=true;res.recovered=true;det.weak=true;
+        }
+      }
+    }
     // Un trait fin peut disparaître après le flou. Ne le récupérer que
     // si les deux images montrent le même axe et une pointe distincte.
     if(res.status==='none'&&line&&line[4]>=30&&P.core[Math.round(line[1])*P.w+line[0]]&&
@@ -1235,6 +1270,17 @@ function handleSettled(){
   }
   if(g.turnEnded)return;
   if(res.status==='none'){
+    if(res.candidate){
+      const [u,v]=res.candidate;
+      if(!pending){
+        det.pending={candidate:[u,v],time:performance.now(),frame:video.currentTime};
+        det.had=true;return;
+      }
+      if(pending.candidate&&Math.hypot(u-pending.candidate[0],v-pending.candidate[1])<3){
+        rememberFrame(C,true);res.tip=[u,v];recReview('contraste',res);
+        checkCenter(u,v);return;
+      }
+    }
     const suspect=det.automatic&&(det.weak||res.fine||res.diff.cnt>P.minA);
     rememberFrame(C,true);
     if(suspect){det.review=true;recReview('non_detecte',res);}else recRef();
@@ -1265,7 +1311,7 @@ function handleSettled(){
   const agree=Number.isFinite(gap)&&score.num===pending.score.num&&score.mult===pending.score.mult;
   if((central||pending.central)&&!(agree&&precise&&pending.precise&&gap<=1.8)){
     rememberFrame(C,true);
-    recReview('centre',res);checkCenter();
+    recReview('centre',res);checkCenter(...res.tip);
     return;
   }
   const nearWire=[RING.tIn,RING.tOut,RING.dIn,RING.dOut].some(r=>Math.abs(score.r-r)<2.5);
@@ -1319,7 +1365,8 @@ function persistentChange(now){
     const i=idx[j],u=i%w;
     if(u<2||u>=w-2||i<2*w||i>=curA.length-2*w)continue;
     const value=curA[i]-delta;
-    if(ref[i]-value<=threshold||Math.min(ref[i-2],ref[i+2],ref[i-2*w],ref[i+2*w])-value<=threshold)continue;
+    const limit=darkStroke(curA,ref,i,delta)&&darkStroke(curA,ref,i-1,delta)&&darkStroke(curA,ref,i+1,delta)?10:threshold;
+    if(ref[i]-value<=limit||Math.min(ref[i-2],ref[i+2],ref[i-2*w],ref[i+2*w])-value<=limit)continue;
     count++;x+=u;y+=(i-u)/w;energy+=ref[i]-value;
   }
   const last=det.probe;
@@ -1945,8 +1992,33 @@ const journalReady=loadJournal();
 const kp={index:null,mult:1};
 $('#kpGrid').innerHTML=Array.from({length:20},(_,i)=>`<button data-n="${i+1}">${i+1}</button>`).join('');
 function setMultUI(){$$('#kpMult button').forEach(b=>b.classList.toggle('on',+b.dataset.m===kp.mult));}
-function checkCenter(){
-  const [u,v]=applyH(P.H,0,0),w=160,h=114;
+function checkCenter(u,v){
+  const uncertain=u!=null;
+  if(!uncertain)[u,v]=applyH(P.H,0,0);
+  const w=160,h=114;
+  const [x,y]=applyH(P.Hinv,u+.5+cfg.tipDx,v+.5+cfg.tipDy);
+  const radius=Math.hypot(x,y),angle=Math.atan2(x,-y);
+  $('#centralCheck h3').textContent=uncertain?'Impact à vérifier':'Quel score au centre ?';
+  $('#c25').parentElement.hidden=uncertain&&radius>2*RING.outer;
+  const row=$('#nearScores');row.replaceChildren();row.hidden=!uncertain;
+  if(uncertain){
+    const choices=new Map();
+    for(const a of [angle,angle-.315,angle+.315]){
+      const r=Math.max(radius,RING.outer+1);
+      const {num,mult}=scoreFromBoard(r*Math.sin(a),-r*Math.cos(a));
+      if(num&&num!==25)choices.set(num,mult);
+    }
+    for(const [num,mult] of choices){
+      const btn=document.createElement('button');btn.className='btn';
+      btn.textContent=['','S','D','T'][mult]+num;
+      btn.onclick=()=>{
+        $('#centralCheck').hidden=true;det.confirming=false;
+        kp.index=null;commitKp({num,mult});
+      };
+      row.append(btn);
+    }
+  }
+  $('#closeup').getContext('2d').clearRect(0,0,420,300);
   const sx=src.w*view.w/P.w,sy=src.h*view.h/P.h;
   $('#closeup').getContext('2d').drawImage(srcEl(),view.x*src.w+(u+det.sx-w/2)*sx,
     view.y*src.h+(v+det.sy-h/2)*sy,w*sx,h*sy,0,0,420,300);
