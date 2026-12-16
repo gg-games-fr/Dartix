@@ -32,3 +32,11 @@ L'application émet des événements `flechettes` (`window.addEventListener('fle
 
 ## Version 5
 - Flèches de déplacement plus fines (2 % de la vue par appui, maintien = déplacement continu).
+
+## Version 6 – détection en vue très oblique
+- Comparaison tolérante aux petits décalages (fils de la cible, légère dérive) : le bruit ne se fond plus avec la fléchette.
+- Mode « Auto » : la pointe est l'extrémité la plus éloignée de la caméra (direction déduite de la calibration), puis l'acier fin est suivi jusqu'au bout.
+
+## Version 7 – calibration
+- Bouton « Figer l'image » : place les points sur une image arrêtée (plus de problème de vibration), l'image figée sert ensuite de référence.
+- Zone de calibration plus grande ; pince, glissement et molette fonctionnent aussi sur les bandes noires.
