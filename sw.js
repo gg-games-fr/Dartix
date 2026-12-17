@@ -1,6 +1,6 @@
 // Dartix – service worker (hors-ligne). Change CACHE à chaque mise à jour du site.
-const CACHE = 'dartix-v19';
-const FILES = ['journal.html','tablette.html','tablet.js','vendor/peer.js','vendor/qr.js','host.js','./','index.html','manifest.webmanifest','splash.jpg','icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','favicon-32.png',
+const CACHE = 'dartix-v20';
+const FILES = ['arcade.css','journal.html','tablette.html','tablet.js','vendor/peer.js','vendor/qr.js','host.js','./','index.html','manifest.webmanifest','splash.jpg','icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','favicon-32.png',
  'orbitron-latin-500-normal.woff2','orbitron-latin-700-normal.woff2','orbitron-latin-900-normal.woff2','press-start-2p-latin-400-normal.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => /^dartix-v[0-9]+$/.test(x) && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

@@ -4,7 +4,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Dartix V19 · Fléchettes</title>
+<title>Dartix V20 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -121,7 +121,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
     <div id="stageWrap"><canvas id="stage"></canvas><div id="camTag"></div></div>
     <div class="row" id="framing" style="justify-content:center;gap:8px;margin:6px 0">
       <button class="btn" id="centerView" style="padding:6px 10px">Recentrer</button>
-          <span class="dpad" style="margin:0"><button id="panL" aria-label="Gauche">◀</button><button id="panU" aria-label="Haut">▲</button><button id="panD" aria-label="Bas">▼</button><button id="panR" aria-label="Droite">▶</button></span>
+          <span class="dpad" style="margin:0"><button id="panL" aria-label="Gauche">◀︎</button><button id="panU" aria-label="Haut">▲</button><button id="panD" aria-label="Bas">▼</button><button id="panR" aria-label="Droite">▶︎</button></span>
     </div>
     <label id="gameZoomRow" class="row" hidden style="margin:8px 0">Zoom
       <input id="gameZoom" type="range" min="1" max="3" step=".05" value="1" style="flex:1;min-width:80px">
@@ -160,7 +160,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnCam" class="btn big green solid">📷 Caméra · Auto</button>
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
-      <p class="muted">V19 · Cible vide, téléphone vertical, 20 en haut. Touche un score pour le corriger.</p>
+      <p class="muted">V20 · Cible vide, téléphone vertical, 20 en haut. Touche un score pour le corriger.</p>
       <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Ajouter les photos avant/après au journal local</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
@@ -455,6 +455,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
 @media(max-width:360px){.pcard .av{display:none}.top{gap:2px}.steps li{padding:3px}.rowB{gap:3px}}
 
 </style>
+<link rel="stylesheet" href="arcade.css">
 
 <!-- ============ LOGIQUE PURE (testée à part) ============ -->
 <dialog id="pair" style="background:#100a26;color:white;border:2px solid cyan;border-radius:20px;margin:auto;padding:16px;width:min(92vw,390px);text-align:center">
@@ -1255,7 +1256,7 @@ $('#labExport').onclick=()=>{
   const exemples=samples.map(({source,num,mult,x,y,aspect,width,tilt})=>({
     detection:source,validation:dartLabel(num,mult),num,mult,x,y,aspect,width,tilt
   }));
-  const file=new Blob([JSON.stringify({app:'Dartix',version:19,exemples})],{type:'application/json'});
+  const file=new Blob([JSON.stringify({app:'Dartix',version:20,exemples})],{type:'application/json'});
   const a=document.createElement('a');
   a.download='dartix-corrections.json';a.href=URL.createObjectURL(file);
   document.body.appendChild(a);a.click();a.remove();
@@ -2313,7 +2314,7 @@ $('#recExport').addEventListener('click',()=>{
   recConfirm();
   if(!rec.items.length){toast('Rien à exporter');return;}
   const used={};rec.items.forEach(o=>{if(o.before)used[o.before]=rec.imgs[o.before];if(o.after)used[o.after]=rec.imgs[o.after];});
-  const blob=new Blob([JSON.stringify({app:'Dartix',version:19,items:rec.items,images:used})],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'Dartix',version:20,items:rec.items,images:used})],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dartix-enregistrement-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 });
 const journalReady=loadJournal();
