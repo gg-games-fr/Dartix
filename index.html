@@ -159,7 +159,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnCam" class="btn big green solid">📷 Caméra · Auto</button>
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
-      <p class="muted">V16 · Cible vide, téléphone vertical, 20 en haut. La caméra cherche les anneaux automatiquement.</p>
+      <p class="muted">V17 · Cible vide, téléphone vertical, 20 en haut. La caméra cherche les anneaux automatiquement.</p>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Ajouter les photos avant/après au journal local</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
       <div id="camErr" class="muted" style="color:var(--rd)" hidden></div>
@@ -307,6 +307,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
 <div id="menu" class="modal" hidden>
   <div class="sheet" style="--c:var(--rd)">
     <div class="sheet-h"><b>Menu</b><button id="menuClose" class="iconbtn" aria-label="Fermer">✕</button></div>
+    <button class="btn green" id="pairBtn" style="width:100%">Connecter une tablette</button>
     <div class="set">
       <h3>Détection</h3>
       <div class="line"><span>Sensibilité <b id="sensV"></b></span><input id="sens" type="range" min="1" max="5" step="1"></div>
@@ -439,6 +440,13 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
 </style>
 
 <!-- ============ LOGIQUE PURE (testée à part) ============ -->
+<dialog id="pair" style="background:#100a26;color:white;border:2px solid cyan;border-radius:20px;margin:auto;padding:16px;width:min(92vw,390px);text-align:center">
+<h3>Écran tablette</h3>
+<div id="pairCode" style="background:white;width:min(100%,45dvh);margin:12px auto"></div>
+<p id="pairStatus" style="margin:12px 0"></p>
+<div class="row"><button id="pairCopy" class="btn">Copier le lien</button><button class="btn green" id="pairHide">Masquer</button></div>
+<button id="pairStop" class="btn red" style="margin-top:12px">Arrêter le partage</button>
+</dialog>
 <script id="logic">
 
 // ==== LOGIC START ====
@@ -908,6 +916,7 @@ function average(p,start){return p.thrown?(start-p.remaining)/p.thrown*3:0;}
 </script>
 
 <!-- ============ APPLICATION ============ -->
+<script src="vendor/peer.js"></script><script src="vendor/qr.js"></script><script src="host.js"></script>
 <script>
 
 (()=>{
@@ -1679,6 +1688,7 @@ $('#hwZoom').addEventListener('change',async e=>{
 const SCREENS=['setup','calib','game'];
 function show(name){
   if(screen!==name)window.scrollTo(0,0);
+  if(name==='setup'&&screen!=='setup')window.stopTablet?.();
   screen=name;
   $('#gameZoomRow').hidden=name!=='game'||src.type!=='camera';
   $('#framing').hidden=name==='game'&&src.type!=='camera';
@@ -2077,6 +2087,30 @@ syncSettingsUI();renderSetup();show('setup');
 })();
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 
+if(window.tabletHost)window.stopTablet=tabletHost(()=>{
+  if(!g||screen!=='game')return {active:false};
+  const check=det.confirming&&!$('#centralCheck').hidden;
+  return {active:true,blocked:!$('#kp').hidden,check:!!check,
+    image:check?$('#closeup').toDataURL('image/jpeg',.65):null,
+    players:g.players.map(p=>({name:p.name,score:p.remaining,avg:average(p,g.start).toFixed(1),last:p.last})),
+    cur:g.cur,start:g.start,bust:g.bust,over:g.over,end:g.turnEnded,
+    total:turnTotal(g),undo:!!undoStack.length,
+    darts:g.turnDarts.map(d=>({label:dartLabel(d.num,d.mult),voice:dartSpeech(d.num,d.mult)})),
+    message:$('#bannerMain').textContent};
+},(cmd,state)=>{
+  const {action,i,num,mult}=cmd;
+  if(state.check&&action==='ignore')return $('#cCancel').click();
+  if(!state.check&&action==='undo'&&state.undo)return undo();
+  if(g.over)return;
+  if(!state.check&&action==='next')return onNext();
+  if(action!=='score'||!Number.isInteger(i)||i<0||i>g.turnDarts.length||i>2)return;
+  const add=i===g.turnDarts.length;
+  if((state.check&&!add)||(add&&g.turnEnded))return;
+  if(!Number.isInteger(num)||!Number.isInteger(mult)||
+     !(num===0&&mult===0||num===25&&[1,2].includes(mult)||num>=1&&num<=20&&mult>=1&&mult<=3))return;
+  if(state.check){det.confirming=false;$('#centralCheck').hidden=true}
+  if(add){kp.index=null;commitKp({num,mult})}else editDart(i,{num,mult});
+});
 // accès pour les tests automatisés
 window.__fl={trackShift,stabilize,shiftInto,curF,view,setView,fitTarget,get g(){return g;},get P(){return P;},get det(){return det;},cal,cfg,rec,handleSettled,registerDart,get src(){return src;}};
 })();
