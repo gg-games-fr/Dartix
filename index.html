@@ -159,7 +159,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnCam" class="btn big green solid">📷 Caméra · Auto</button>
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
-      <p class="muted">V17 · Cible vide, téléphone vertical, 20 en haut. La caméra cherche les anneaux automatiquement.</p>
+      <p class="muted">V18 · Cible vide, téléphone vertical, 20 en haut. La caméra cherche les anneaux automatiquement.</p>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Ajouter les photos avant/après au journal local</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
       <div id="camErr" class="muted" style="color:var(--rd)" hidden></div>
@@ -327,6 +327,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <h3>Journal des lancers</h3>
       <label class="chk"><input type="checkbox" id="chkRec"> Ajouter les photos avant/après</label>
       <div class="row"><button id="recExport" class="btn">Exporter</button><button id="recClear" class="btn">Vider</button></div>
+      <a style="color:var(--cy)" href="journal.html" target="_blank" rel="noopener">Découper un gros fichier exporté</a>
       <span class="muted" id="recInfo"></span><small class="muted">Les scores restent sur cet appareil. Active les photos avant de lancer si tu veux vérifier les impacts. Le bouton Exporter crée le fichier JSON.</small>
       <h3>Partie</h3>
       <div class="row">
@@ -555,8 +556,23 @@ function diffBin(cur,ref,idx,T,bin,idxAll,tol){
 }
 function dilate(src,W,Hh,r,tmp,dst,bx){
   const x0=bx[0],y0=bx[1],x1=bx[2],y1=bx[3];
-  for(let y=y0;y<y1;y++){const row=y*W;for(let x=x0;x<x1;x++){let v=0;const a=Math.max(x0,x-r),b=Math.min(x1-1,x+r);for(let k=a;k<=b;k++)if(src[row+k]){v=1;break;}tmp[row+x]=v;}}
-  for(let y=y0;y<y1;y++){for(let x=x0;x<x1;x++){let v=0;const a=Math.max(y0,y-r),b=Math.min(y1-1,y+r);for(let k=a;k<=b;k++)if(tmp[k*W+x]){v=1;break;}dst[y*W+x]=v;}}
+  // Fenêtre glissante, même résultat quel que soit le rayon.
+  for(let y=y0;y<y1;y++){
+    const row=y*W;let n=0;
+    for(let x=x0-r;x<x1;x++){
+      if(x+r<x1)n+=src[row+x+r]?1:0;
+      if(x-r>x0)n-=src[row+x-r-1]?1:0;
+      if(x>=x0)tmp[row+x]=n?1:0;
+    }
+  }
+  for(let x=x0;x<x1;x++){
+    let n=0;
+    for(let y=y0-r;y<y1;y++){
+      if(y+r<y1)n+=tmp[(y+r)*W+x];
+      if(y-r>y0)n-=tmp[(y-r-1)*W+x];
+      if(y>=y0)dst[y*W+x]=n?1:0;
+    }
+  }
 }
 function labelBlobs(orig,dil,W,Hh,bx,labels,stack){
   labels.fill(0);const comps=[];let id=0;
@@ -817,7 +833,12 @@ function safeCenter(x,y){
 function detectDart(o){
   const {cur,ref,idx,idxA,core,bx,W,H,T,minA,maxA,mode,bufs}=o;
   let tol=null;
-  if(bufs.lo){refBounds(ref,W,H,bx,bufs.tolR||2,bufs.lo,bufs.hi,bufs.tl,bufs.th);tol={lo:bufs.lo,hi:bufs.hi,exc:bufs.exc};}
+  if(bufs.lo){
+    if(!bufs.boundsReady){
+      refBounds(ref,W,H,bx,bufs.tolR||2,bufs.lo,bufs.hi,bufs.tl,bufs.th);
+      if(bufs.boundsReady===false)bufs.boundsReady=true;
+    }
+    tol={lo:bufs.lo,hi:bufs.hi,exc:bufs.exc};}
   const d=diffBin(cur,ref,idx,T,bufs.bin,idxA,tol);
   dilate(bufs.bin,W,H,Math.min(8,Math.round(3*(bufs.zs||1))),bufs.tmp,bufs.dil,bx);
   const comps=labelBlobs(bufs.bin,bufs.dil,W,H,bx,bufs.labels,bufs.stack);
@@ -941,7 +962,11 @@ function emit(type,data){
 /* ---------- Sons, voix, messages ---------- */
 let actx=null;
 function beep(f=880,d=.08){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),gn=actx.createGain();o.frequency.value=f;gn.gain.value=.08;o.connect(gn);gn.connect(actx.destination);o.start();o.stop(actx.currentTime+d);}catch(e){}}
-function say(t){if(!cfg.voice||!('speechSynthesis' in window))return;try{const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.05;speechSynthesis.speak(u);}catch(e){}}
+function say(t,priority=false){if(!cfg.voice||!('speechSynthesis' in window))return;try{
+  if(priority&&(speechSynthesis.pending||speechSynthesis.speaking))speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.12;
+  const local=speechSynthesis.getVoices?.().find(v=>v.localService&&/^fr[-_]FR$/i.test(v.lang));
+  if(local)u.voice=local;speechSynthesis.speak(u);}catch(e){}}
 let toastT=0;
 function toast(m,ms=2800){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),ms);}
 let wl=null;
@@ -1066,6 +1091,7 @@ function stabilize(full){
 }
 const curF=()=>src.type==='camera'?P.curA:P.cur;
 function prepareDetector(){
+  P.boundsReady=false;
   const bxC=bboxOfCircle(P.H,190,P.w,P.h);
   P.idx=buildMask(P.w,P.h,P.Hinv,P.H,185,bxC);           // mouvement + luminosité
   P.bx=bboxOfCircle(P.H,330,P.w,P.h);
@@ -1122,12 +1148,12 @@ function startGame(){
 }
 function rememberFrame(frame,detailReady=false){
   det.probe=null;det.weak=false;det.review=false;
-  P.ref.set(frame);
+  P.boundsReady=false;P.ref.set(frame);
   if(!det.automatic)return;
   if(detailReady)P.detailRef.set(P.detail);
   else shiftInto(P.g,P.detailRef,det.sx,det.sy);
 }
-function registerDart(d){
+function registerDart(d,saveImpact){
   if(!g||g.over)return;
   if(g.turnEnded){toast('Tour terminé : retire les fléchettes');return;}
   if(d.manual&&d.rec==null)d.rec=recordManual(d);
@@ -1139,7 +1165,8 @@ function registerDart(d){
   pushUndo();
   const r=addDart(g,d);
   beep(d.mult===3?1320:d.mult===2?1100:880);try{navigator.vibrate&&navigator.vibrate(35);}catch(e){}
-  say(dartSpeech(d.num,d.mult));
+  say(dartSpeech(d.num,d.mult),true);
+  if(saveImpact)g.turnDarts[g.turnDarts.length-1].rec=d.rec=saveImpact();
   emit('dart',{player:g.players[g.cur].name,label:dartLabel(d.num,d.mult),num:d.num,mult:d.mult,score:r.sc,remaining:g.players[g.cur].remaining,x:d.bx,y:d.by});
   afterChange(r.events);render();
 }
@@ -1210,6 +1237,18 @@ function handleSettled(){
   if(det.automatic)shiftInto(P.g,P.detail,det.sx,det.sy);
   if(det.skip){rememberFrame(curF());det.skip=false;toast('Image de référence mise à jour');return;}
   const C=curF();
+  if(det.automatic&&det.scattered&&det.awaiting==='dart'){
+    // Garder les traits continus, écarter les petites taches isolées.
+    const w=P.w;
+    for(const i of P.idxA){
+      const diff=C[i]-P.ref[i];
+      if(Math.abs(diff)<15)continue;
+      const sign=Math.sign(diff);
+      if((C[i-4]-P.ref[i-4])*sign>10||(C[i+4]-P.ref[i+4])*sign>10||
+         (C[i-w*4]-P.ref[i-w*4])*sign>10||(C[i+w*4]-P.ref[i+w*4])*sign>10)continue;
+      C[i]=P.ref[i];P.detail[i]=P.detailRef[i];
+    }
+  }
   const res=detectDart({lateral:det.automatic,camDir:P.camDir,cur:C,ref:P.ref,idx:P.idx,idxA:P.idxA,core:P.core,bx:P.bx,W:P.w,H:P.h,T:THR[cfg.sens-1],minA:P.minA,maxA:P.maxA,mode:cfg.mode,bufs:P});
   if(det.automatic&&det.awaiting==='dart'&&cfg.mode==='droite'&&res.status!=='big'){
     const [l,t,r,b]=P.bx;
@@ -1318,6 +1357,12 @@ function handleSettled(){
   }
   const gap=Math.hypot(x-pending.x,y-pending.y);
   const agree=Number.isFinite(gap)&&score.num===pending.score.num&&score.mult===pending.score.mult;
+  // Si le premier cliché était encore flou, exiger deux mesures
+  // concordantes sur les deux images suivantes avant de valider.
+  if(det.automatic&&!pending.retried&&pending.score&&(!agree||gap>4)){
+    det.pending={x,y,score,precise,central,retried:true,time:performance.now(),frame:video.currentTime};
+    det.had=true;return;
+  }
   if((central||pending.central)&&!(agree&&precise&&pending.precise&&gap<=1.8)){
     rememberFrame(C,true);
     recReview('centre',res);checkCenter(...res.tip);
@@ -1337,9 +1382,12 @@ function handleSettled(){
   const fx=res.tip[0]+0.5+cfg.tipDx,fy=res.tip[1]+0.5+cfg.tipDy;det.lastFix=[fx,fy];
   const X=x,Y=y,s=score;
   rememberFrame(C,true);
-  let rid;
-  rec.review=null;{const after=recShot();rid=recAdd({before:rec.ref,after,det:{raw:res.tip,fix:[fx,fy],shift:[det.sx,det.sy],status:res.status},detected:{num:s.num,mult:s.mult}});rec.ref=after;}
-  registerDart({num:s.num,mult:s.mult,bx:X,by:Y,onBoard:true,rec:rid});
+  rec.review=null;
+  registerDart({num:s.num,mult:s.mult,bx:X,by:Y,onBoard:true},()=>{
+    const after=recShot();
+    const id=recAdd({before:rec.ref,after,det:{settleMs:Math.round(performance.now()-det.lastMotion),raw:res.tip,fix:[fx,fy],shift:[det.sx,det.sy],status:res.status},detected:{num:s.num,mult:s.mult}});
+    rec.ref=after;return id;
+  });
 }
 function paintDebug(){
   diffBin(curF(),P.ref,P.idx,THR[cfg.sens-1],P.bin,P.idxA);
@@ -1406,6 +1454,22 @@ function exposureMotion(cur,prev,idx,raw){
   }
   return Math.min(raw,changed/idx.length);
 }
+// Un mouvement réel traverse plusieurs pixels voisins. Les variations
+// isolées du capteur ne doivent pas relancer le délai à chaque image.
+function coherentMotion(cur,prev,idx,w,limit){
+  let count=0;
+  const bound=idx.length*limit;
+  for(let k=0;k<idx.length;k++){
+    const i=idx[k],d=cur[i]-prev[i];
+    if(Math.abs(d)<=22)continue;
+    const sign=d>0?1:-1;
+    if(((cur[i-3]-prev[i-3])*sign>16&&(cur[i+3]-prev[i+3])*sign>16)||
+       ((cur[i-3*w]-prev[i-3*w])*sign>16&&(cur[i+3*w]-prev[i+3*w])*sign>16)){
+      if(++count>bound)return true;
+    }
+  }
+  return false;
+}
 function tick(){
   if(det.confirming)return;
   if(screen!=='game'||src.type!=='camera'||!P.idx||!g)return;
@@ -1423,15 +1487,18 @@ function tick(){
     det.lostSince=0;
   }
   const rawMotion=motionFrac(P.curA,P.prevA,P.idx,22),thr=Math.max(0.0025,det.noise*3+0.0015);
-  const fr=det.automatic&&rawMotion>thr?exposureMotion(P.curA,P.prevA,P.idx,rawMotion):rawMotion;
-  const need=det.awaiting==="clear"?1400:det.automatic?320:650;
+  let fr=det.automatic&&rawMotion>thr?exposureMotion(P.curA,P.prevA,P.idx,rawMotion):rawMotion;
+  if(det.automatic&&det.awaiting==='dart'&&fr>thr&&fr<.12&&
+     !coherentMotion(P.curA,P.prevA,P.idx,P.w,thr*.55))fr=0;
+  det.scattered=rawMotion>thr&&fr===0;
+  const need=det.awaiting==="clear"?1400:det.automatic?180:650;
   if(det.automatic&&!det.had&&!g.over&&!g.turnEnded&&det.awaiting==='dart'&&fr<=thr) persistentChange(now);
   if(fr>thr){det.weak=false;det.probe=null;det.pending=null;det.lastMotion=now;det.had=true;}
   else if(fr<0.02)det.noise=det.noise*0.97+fr*0.03;   // niveau de bruit de la caméra (faible lumière)
   det.mode=(now-det.lastMotion<need&&det.had)?'moving':'idle';
   if(det.mode==='moving'){if(!det.movingSince)det.movingSince=now;}else det.movingSince=0;
 
-  if(det.had&&now-det.lastMotion>need&&(!det.pending||(now-det.pending.time>=150&&video.currentTime!==det.pending.frame))){det.had=false;if(!g.over)handleSettled();}
+  if(det.had&&now-det.lastMotion>need&&(!det.pending||(now-det.pending.time>=(det.automatic&&det.awaiting==="dart"?90:150)&&video.currentTime!==det.pending.frame))){det.had=false;if(!g.over)handleSettled();}
   P.prevA.set(P.curA);
   if(cfg.debug)paintDebug();
   renderStatus();
@@ -1917,7 +1984,11 @@ function loadJournal(){
     }catch(e){finish(true);}
   });
 }
+const encoding=new Map();
+let journalEpoch=0;
 function storeJournal(item,clear=false){
+  if(clear)journalEpoch++;
+  const epoch=journalEpoch;
   rec.waiting++;recInfo();
   function done(failed){rec.waiting--;if(failed)storageWarning();recInfo();}
   const save=()=>{
@@ -1931,7 +2002,10 @@ function storeJournal(item,clear=false){
       for(const id of [item.before,item.after])if(id&&rec.imgs[id])imgs.put({id,data:rec.imgs[id]});
     }catch(e){done(true);}
   };
-  if(rec.ready)save();else journalReady.then(save);
+  const jobs=clear?[]:[item.before,item.after].map(id=>encoding.get(id)).filter(Boolean);
+  if(!rec.ready)jobs.push(journalReady);
+  if(!jobs.length)save();
+  else Promise.all(jobs).then(()=>epoch===journalEpoch?save():done(false));
 }
 function recShot(){
   if(!cfg.rec)return null;
@@ -1939,9 +2013,21 @@ function recShot(){
     const el=srcEl(),k=Math.min(1,1080/src.w),c=document.createElement('canvas');
     c.width=Math.round(src.w*k);c.height=Math.round(src.h*k);
     c.getContext('2d').drawImage(el,0,0,c.width,c.height);
-    const id='i'+(++rec.seq),data=c.toDataURL('image/jpeg',.78);
-    if(!data.startsWith('data:image/jpeg'))throw Error();
-    rec.imgs[id]=data;return id;
+    const id='i'+(++rec.seq),epoch=journalEpoch;
+    // Copier immédiatement le cliché, encoder le JPEG hors de la boucle de jeu.
+    const job=new Promise((resolve,reject)=>{
+      c.toBlob(blob=>{
+        if(!blob)return reject();
+        const reader=new FileReader();
+        reader.onerror=reader.onabort=reject;
+        reader.onload=()=>resolve(reader.result);
+        reader.readAsDataURL(blob);
+      },'image/jpeg',.78);
+    }).then(data=>{
+      if(epoch===journalEpoch&&(rec.used.has(id)||rec.ref===id))rec.imgs[id]=data;
+    }).catch(()=>{if(epoch===journalEpoch)storageWarning()}).finally(()=>encoding.delete(id));
+    encoding.set(id,job);
+    return id;
   }catch(e){storageWarning();return null;}
 }
 function recRef(){
@@ -1990,10 +2076,11 @@ $('#recClear').onclick=()=>{
 };
 $('#recExport').addEventListener('click',()=>{
   if(!rec.ready){toast('Chargement du journal…');return;}
+  if(encoding.size){toast('Photos en cours de sauvegarde. Réessaie dans un instant.');return}
   recConfirm();
   if(!rec.items.length){toast('Rien à exporter');return;}
   const used={};rec.items.forEach(o=>{if(o.before)used[o.before]=rec.imgs[o.before];if(o.after)used[o.after]=rec.imgs[o.after];});
-  const blob=new Blob([JSON.stringify({app:'Dartix',version:15,items:rec.items,images:used})],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'Dartix',version:18,items:rec.items,images:used})],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dartix-enregistrement-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 });
 const journalReady=loadJournal();

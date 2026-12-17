@@ -1,0 +1,48 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Dartix · Découper un journal</title>
+<style>
+body{font:17px/1.5 system-ui;color:#eeeaff;background:#080619;max-width:620px;margin:6vh auto;padding:18px}strong{color:#39efff;letter-spacing:3px}h1{line-height:1.15}input,a{display:block;color:white;background:#181532;border:1px solid #7366a6;border-radius:12px;padding:15px;margin:12px 0;max-width:100%;box-sizing:border-box}a{color:#47ffba;text-decoration:none}a:focus{outline:2px solid cyan}small{color:#ccc4ed}
+</style></head><body>
+<strong>DARTIX</strong><h1>Découper un journal</h1>
+<p>Choisis ton fichier JSON. Les photos restent sur ton appareil et le fichier original est conservé.</p>
+<label>Journal exporté<input type="file" id="file" accept=".json,application/json"></label>
+<p id="info" role="status"></p><section id="links"></section>
+<small>Pour signaler des lancers oubliés, joins le bilan et la partie qui correspond à ces lancers. Chaque partie contient les photos disponibles. Le bilan ne contient aucune photo.</small>
+<script>
+const input=document.querySelector('input'),info=document.querySelector('#info'),links=document.querySelector('#links');
+let urls=[];
+function clearLinks(){urls.forEach(url=>URL.revokeObjectURL(url));urls=[];links.replaceChildren()}
+function link(value,name,label){
+ const blob=new Blob([JSON.stringify(value)],{type:'application/json'});
+ if(blob.size>26*1024*1024)throw Error('Une entrée est trop grande.');
+ const a=document.createElement('a');a.download='dartix-'+name+'.json';
+ urls.push(a.href=URL.createObjectURL(blob));
+ a.textContent=label+' · '+(blob.size<104858?Math.ceil(blob.size/1024)+' Ko':(blob.size/1048576).toFixed(1)+' Mo');links.append(a)
+}
+input.onchange=async()=>{
+ clearLinks();const f=input.files[0];if(!f)return;
+ input.disabled=true;info.textContent='Lecture en cours…';
+ try{
+  const {items,images,version}=JSON.parse(await f.text());
+  if(!Array.isArray(items)||!items.length||!images)throw Error();
+  const detected=items.filter(o=>o.detected).length;
+  link({app:'Dartix',version,items,images:{}},'bilan','Bilan sans photos');
+  let group=[],photos=Object.create(null),size=0,part=0,start=1;
+  function flush(){
+    if(!group.length)return;
+    link({app:'Dartix',version,items:group,images:photos},'partie-'+(++part),'Partie '+part+' · entrées '+start+' à '+(start+group.length-1));
+    start+=group.length;group=[];photos=Object.create(null);size=0
+  }
+  for(const o of items){
+    const ids=[...new Set([o.before,o.after].filter(id=>id&&typeof images[id]==='string'))];
+    const meta=3*JSON.stringify(o).length;
+    if(size+meta+ids.reduce((n,id)=>n+(photos[id]?0:images[id].length+100),0)>23*1048576)flush();
+    group.push(o);size+=meta;
+    for(const id of ids)if(!photos[id]){photos[id]=images[id];size+=images[id].length+100}
+  }
+  flush();info.textContent=items.length+' entrées, dont '+detected+' avec score automatique. Télécharge les fichiers ci-dessous.'
+ }catch{info.textContent='Lecture impossible ou fichier trop volumineux. Choisis un journal JSON exporté par Dartix.'}
+ finally{input.disabled=false}
+};
+</script></body></html>
