@@ -65,7 +65,7 @@ button:disabled{opacity:.45}
 .iconbtn{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 @media (max-width:480px){.steps li{padding:4px 7px;font-size:9px}.logo{font-size:17px}}
 </style>
-<div class="logo">LABO</div>
+<div class="logo">LABO 2</div>
 <ol class="steps"><li>Partie</li><li>Calibration</li><li>Jeu</li></ol>
 <button id="btnVoice" class="iconbtn" title="Annonces vocales" aria-label="Annonces vocales">🔊</button>
 </header>
@@ -318,6 +318,8 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <label class="chk"><input type="checkbox" id="learnOn"> Apprentissage local</label>
       <p class="muted" id="labInfo"></p>
       <p class="muted">Touche une case de score après le lancer, puis la pointe sur le gros plan. Vérifie le score avant de valider. Après trois corrections concordantes dans la même zone, une suggestion peut apparaître. Le journal et les exemples se suppriment séparément.</p>
+      <button class="btn green" id="labExport">Exporter mes corrections</button>
+      <p class="muted">Fichier JSON sans photo ni nom de joueur. Aucune transmission automatique.</p>
       <button class="btn" id="forget">Effacer les exemples</button>
       <a style="color:var(--cy)" href="./?v=18">Revenir à la V18</a>
     </div>
@@ -1234,6 +1236,17 @@ function inspectTip(i){
 $('#learnStart').onchange=$('#learnOn').onchange=e=>{
   enabled=e.target.checked;if(!enabled)captures.clear();persist();render()
 };
+$('#labExport').onclick=()=>{
+  if(!samples.length){toast('Aucun exemple validé à exporter.');return}
+  const exemples=samples.map(({source,num,mult,x,y,aspect,width,tilt})=>({
+    detection:source,validation:dartLabel(num,mult),num,mult,x,y,aspect,width,tilt
+  }));
+  const file=new Blob([JSON.stringify({app:'Dartix Labo',version:2,exemples})],{type:'application/json'});
+  const a=document.createElement('a');
+  a.download='dartix-corrections.json';a.href=URL.createObjectURL(file);
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+};
 $('#forget').onclick=()=>{
   if(confirm('Effacer les exemples du labo sur ce téléphone ?')){
     samples=[];captures.clear();persist();render()
@@ -1344,6 +1357,7 @@ function handleSettled(){
   const pending=det.pending;
   det.pending=null;
   if(det.automatic)shiftInto(P.g,P.detail,det.sx,det.sy);
+  if(det.oscillating)alignSwing();
   if(det.skip){rememberFrame(curF());det.skip=false;toast('Image de référence mise à jour');return;}
   const C=curF();
   if(det.automatic&&det.scattered&&det.awaiting==='dart'){
@@ -1402,14 +1416,22 @@ function handleSettled(){
     }
   }
   det.last=res;
+  if(det.oscillating&&(!res.side||res.status!=='dart'||!res.fine||
+     Math.abs(res.tip[1]-res.fine[2]*res.tip[0]-res.fine[3])>4)){
+    det.had=true;det.lastMotion=performance.now();return;
+  }
   if(det.automatic&&det.awaiting==='dart'&&res.status==='dart'){
     // Un retrait éclaircit la cible. Une variation ambiguë exige une vérification.
     let lighter=0,darker=0;
     for(const k of P.idxA){
       const diff=C[k]-P.ref[k]-res.diff.delta;
-      if(diff>35)lighter++;else if(diff< -35)darker++;
+      if(det.oscillating){
+        const v=C[k]-res.diff.delta;
+        if(v>P.hi[k]+35)lighter++;else if(v<P.lo[k]-35)darker++;
+      }else if(diff>35)lighter++;else if(diff< -35)darker++;
     }
     if(lighter>darker){
+      if(det.oscillating){det.had=true;det.lastMotion=performance.now();return}
       rememberFrame(C,true);det.review=lighter<darker*2;if(!det.review)recRef();else recReview('ambigu',res);toast('Retrait ou mouvement ambigu. Vérifie le score.',3500);return;
     }
   }
@@ -1471,6 +1493,9 @@ function handleSettled(){
   if(det.automatic&&!pending.retried&&pending.score&&(!agree||gap>4)){
     det.pending={x,y,score,precise,central,retried:true,time:performance.now(),frame:video.currentTime};
     det.had=true;return;
+  }
+  if(det.oscillating&&(!agree||gap>4)){
+    det.had=true;det.lastMotion=performance.now();return;
   }
   if((central||pending.central)&&!(agree&&precise&&pending.precise&&gap<=1.8)){
     rememberFrame(C,true);
@@ -1580,6 +1605,62 @@ function coherentMotion(cur,prev,idx,w,limit){
   }
   return false;
 }
+// Comparer les changements persistants à l'intérieur des cases.
+// Les contours qui oscillent dans le voisinage de référence sont exclus.
+// Recaler la cible par rapport à la référence avant de chercher la pointe.
+// Le coût plafonné limite l'influence de la nouvelle fléchette.
+function alignSwing(){
+  const {w,h,sri,sxs,sys,cur,ref}=P;
+  const [cx,cy]=applyH(P.H,0,0);
+  function error(a,x,y){
+    let sum=0;
+    for(let k=0;k<sri.length;k+=2){
+      const u=Math.round(sxs[k]+x-a*(sys[k]-cy));
+      const v=Math.round(sys[k]+y+a*(sxs[k]-cx));
+      sum+=u<0||u>=w||v<0||v>=h?55:Math.min(55,Math.abs(cur[v*w+u]-ref[sri[k]]));
+    }
+    return sum;
+  }
+  let x=det.sx,y=det.sy,a=0,best=error(0,x,y);
+  const initial=best;
+  for(const step of [2,1,.5,.25]){
+    const x0=x,y0=y,a0=a;
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
+      const u=x0+i*step,v=y0+j*step,angle=a0+k*step/220;
+      const e=error(angle,u,v);
+      if(e<best){best=e;x=u;y=v;a=angle}
+    }
+  }
+  if(best>=initial*.94)return;
+  // Même transformation pour l'image lissée et les détails de la pointe.
+  const [l,t,r,b]=P.bx;
+  for(let v=t;v<b;v++)for(let u=l;u<r;u++){
+    const xx=u+x-a*(v-cy),yy=v+y+a*(u-cx);
+    if(xx<0||yy<0||xx>=w-1||yy>=h-1)continue;
+    const i=v*w+u,j=(yy|0)*w+(xx|0),dx=xx-(xx|0),dy=yy-(yy|0);
+    const p=(1-dx)*(1-dy),q=dx*(1-dy),s=(1-dx)*dy,z=dx*dy;
+    P.curA[i]=Math.round(cur[j]*p+cur[j+1]*q+cur[j+w]*s+cur[j+w+1]*z);
+    P.detail[i]=Math.round(P.g[j]*p+P.g[j+1]*q+P.g[j+w]*s+P.g[j+w+1]*z);
+  }
+}
+function boardVibration(){
+  const {w,h,idx,ref,curA,prevA}=P;
+  if(!P.boundsReady){
+    refBounds(ref,w,h,P.bx,P.tolR||2,P.lo,P.hi,P.tl,P.th);
+    P.boundsReady=true;
+  }
+  let dark=0,light=0,common=0,previous=0,unstable=0;
+  for(let k=0;k<idx.length;k++){
+    const i=idx[k],a=curA[i],b=prevA[i],lo=P.lo[i]-36,hi=P.hi[i]+36;
+    if(a<lo)dark++;
+    if(a>hi)light++;
+    if(b<lo){previous++;if(a<lo)common++}
+    if(Math.abs(a-b)>42&&(a<lo||a>hi||b<lo||b>hi))unstable++;
+  }
+  const max=idx.length*.065;
+  return dark>Math.max(45,P.minA*.65)&&dark+light<max&&dark>light&&
+    common>.65*Math.max(previous,dark)&&unstable<Math.max(idx.length*.003,dark*.48);
+}
 function tick(){
   if(det.confirming||!$('#kp').hidden)return;
   if(screen!=='game'||src.type!=='camera'||!P.idx||!g)return;
@@ -1601,10 +1682,13 @@ function tick(){
   if(det.automatic&&det.awaiting==='dart'&&fr>thr&&fr<.12&&
      !coherentMotion(P.curA,P.prevA,P.idx,P.w,thr*.55))fr=0;
   det.scattered=rawMotion>thr&&fr===0;
+  det.oscillating=det.automatic&&!g.over&&!g.turnEnded&&det.awaiting==='dart'&&
+    fr>thr&&fr<.35&&boardVibration();
+  if(det.oscillating)fr=0;
   const need=det.awaiting==="clear"?1400:det.automatic?180:650;
   if(det.automatic&&!det.had&&!g.over&&!g.turnEnded&&det.awaiting==='dart'&&fr<=thr) persistentChange(now);
   if(fr>thr){det.weak=false;det.probe=null;det.pending=null;det.lastMotion=now;det.had=true;}
-  else if(fr<0.02)det.noise=det.noise*0.97+fr*0.03;   // niveau de bruit de la caméra (faible lumière)
+  else if(!det.oscillating&&fr<0.02)det.noise=det.noise*0.97+fr*0.03;   // niveau de bruit de la caméra (faible lumière)
   det.mode=(now-det.lastMotion<need&&det.had)?'moving':'idle';
   if(det.mode==='moving'){if(!det.movingSince)det.movingSince=now;}else det.movingSince=0;
 
