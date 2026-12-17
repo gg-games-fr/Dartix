@@ -1,9 +1,10 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
+<link rel="manifest" href="manifest.webmanifest">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Dartix – comptage automatique de fléchettes</title>
+<title>Dartix V19 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -11,7 +12,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Dartix">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest">
+
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -159,7 +160,8 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnCam" class="btn big green solid">📷 Caméra · Auto</button>
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
-      <p class="muted">V18 · Cible vide, téléphone vertical, 20 en haut. La caméra cherche les anneaux automatiquement.</p>
+      <p class="muted">V19 · Cible vide, téléphone vertical, 20 en haut. Touche un score pour le corriger.</p>
+      <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Ajouter les photos avant/après au journal local</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
       <div id="camErr" class="muted" style="color:var(--rd)" hidden></div>
@@ -287,6 +289,11 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
 <div id="kp" class="modal" hidden>
   <div class="sheet">
     <div class="sheet-h"><b id="kpTitle">Fléchette</b><button id="kpClose" class="iconbtn" aria-label="Fermer">✕</button></div>
+    <div id="lesson" hidden style="margin-bottom:10px">
+      <p class="muted">Touche la pointe à son entrée dans la cible ou choisis le score au clavier.</p>
+      <canvas id="tipCrop" width="480" height="288" style="display:block;width:min(100%,40dvh);margin:7px auto;border-radius:10px;touch-action:manipulation"></canvas>
+      <button class="btn green" style="width:100%" id="tipOK" hidden></button>
+    </div>
     <div class="seg" id="kpMult"><button data-m="1" class="on">Simple</button><button data-m="2">Double</button><button data-m="3">Triple</button></div>
     <div class="grid5" id="kpGrid"></div>
     <div class="grid3"><button class="btn" data-k="25">25</button><button class="btn green" data-k="bull">Bull 50</button><button class="btn yellow" data-k="miss">Raté</button></div>
@@ -308,6 +315,15 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
   <div class="sheet" style="--c:var(--rd)">
     <div class="sheet-h"><b>Menu</b><button id="menuClose" class="iconbtn" aria-label="Fermer">✕</button></div>
     <button class="btn green" id="pairBtn" style="width:100%">Connecter une tablette</button>
+    <div class="set">
+      <label class="chk"><input type="checkbox" id="learnOn"> Apprentissage local</label>
+      <p class="muted" id="labInfo"></p>
+      <p class="muted">Touche une case de score après le lancer, puis la pointe sur le gros plan. Vérifie le score avant de valider. Après trois corrections concordantes dans la même zone ou vers le même secteur voisin, une suggestion peut apparaître. Les exemples sont partagés avec le Labo sur ce navigateur. Le journal et les exemples se suppriment séparément.</p>
+      <button class="btn green" id="labExport">Exporter mes corrections</button>
+      <p class="muted">Fichier JSON sans photo ni nom de joueur. Aucune transmission automatique.</p>
+      <button class="btn" id="forget">Effacer les exemples</button>
+      <a style="color:var(--cy)" href="labo/">Ouvrir le Labo</a>
+    </div>
     <div class="set">
       <h3>Détection</h3>
       <div class="line"><span>Sensibilité <b id="sensV"></b></span><input id="sens" type="range" min="1" max="5" step="1"></div>
@@ -964,7 +980,7 @@ let actx=null;
 function beep(f=880,d=.08){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),gn=actx.createGain();o.frequency.value=f;gn.gain.value=.08;o.connect(gn);gn.connect(actx.destination);o.start();o.stop(actx.currentTime+d);}catch(e){}}
 function say(t,priority=false){if(!cfg.voice||!('speechSynthesis' in window))return;try{
   if(priority&&(speechSynthesis.pending||speechSynthesis.speaking))speechSynthesis.cancel();
-  const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.12;
+  const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.18;
   const local=speechSynthesis.getVoices?.().find(v=>v.localService&&/^fr[-_]FR$/i.test(v.lang));
   if(local)u.voice=local;speechSynthesis.speak(u);}catch(e){}}
 let toastT=0;
@@ -1139,7 +1155,121 @@ let g=null,screen='setup';
 const det={sx:0,sy:0,movingSince:0,awaiting:'dart',switched:false,skip:false,had:false,lastMotion:0,mode:'idle',last:null,big:0,noise:0,rebase:0};
 const undoStack=[];
 const pushUndo=()=>{undoStack.push(JSON.stringify(g));if(undoStack.length>60)undoStack.shift();};
+// Nearest verified corrections on the same board and with the same initial score.
+// Only numeric examples persist. The enlarged frames live in memory.
+const labKey='dartix.lab.samples.1', captures=new Map();
+let samples=[], enabled=true, storageOK=true, marked=null;
+try{
+  samples=JSON.parse(localStorage.getItem(labKey)||'[]');
+  if(!Array.isArray(samples))samples=[];
+  enabled=localStorage.getItem(labKey+'.enabled')!=='0';
+}catch{samples=[];storageOK=false}
+function labStatus(){
+  $('#learnOn').checked=$('#learnStart').checked=enabled;
+  $('#labInfo').textContent=samples.length+(samples.length===1?' exemple validé · ':' exemples validés · ')+(storageOK?'sur ce téléphone':'stockage indisponible, session uniquement');
+}
+function persist(){
+  try{localStorage.setItem(labKey,JSON.stringify(samples));localStorage.setItem(labKey+'.enabled',enabled?'1':'0')}
+  catch{storageOK=false}
+  labStatus()
+}
+function saveExample(id,d){
+  if(!enabled)return;
+  const shot=captures.get(id);
+  if(!shot)return;
+  samples=samples.filter(s=>s.id!==id);
+  if(d&&d.num>0)samples.push({...shot.features,id,num:d.num,mult:d.mult});
+  samples=samples.slice(-400);persist()
+}
+function guess(id){
+  const shot=captures.get(id);
+  if(!enabled||!shot||samples.some(s=>s.id===id))return null;
+  const f=shot.features;
+  const compatible=samples.filter(s=>s.source===f.source&&
+    Math.abs(f.aspect-s.aspect)<.025&&Math.abs(f.width-s.width)<.05&&
+    Math.abs(f.tilt-s.tilt)<.08);
+  const close=compatible.filter(s=>Math.hypot(s.x-f.x,s.y-f.y)<=15)
+    .sort((a,b)=>Math.hypot(a.x-f.x,a.y-f.y)-Math.hypot(b.x-f.x,b.y-f.y)).slice(0,5);
+  for(const s of close){
+    const same=close.filter(t=>t.num===s.num&&t.mult===s.mult).length;
+    if(same>=3&&same>=close.length*.8&&dartLabel(s.num,s.mult)!==f.source)return s
+  }
+  // Pour deux secteurs contigus, comparer aussi la direction de
+  // l'erreur par rapport au fil, indépendamment du rayon de l'impact.
+  const source=scoreFromBoard(f.x,f.y),idx=ORDER.indexOf(source.num);
+  if(idx<0||close.length>=3||close.some(s=>s.num===source.num))return null;
+  const side=p=>Math.sin(Math.atan2(p.x,-p.y)-idx*Math.PI/10);
+  const direction=Math.sign(side(f));
+  if(Math.abs(side(f))<.035)return null;
+  const neighbor=ORDER[(idx+direction+20)%20];
+  const similar=compatible.filter(s=>side(s)*direction>.035).slice(-8);
+  const votes=similar.filter(s=>s.num===neighbor&&s.mult===source.mult);
+  if(votes.length>=3&&votes.length>=similar.length*.8)return votes[0];
+  return null
+}
+function keepCrop(id,x,y,u,v,s){
+  if(!enabled||!det.automatic||src.type!=='camera')return;
+  try{
+    const c=document.createElement('canvas');c.width=480;c.height=288;
+    const dx=u+.5-100,dy=v+.5-60,sx=src.w*view.w/P.w,sy=src.h*view.h/P.h;
+    c.getContext('2d').drawImage(srcEl(),view.x*src.w+(dx+det.sx)*sx,
+      view.y*src.h+(dy+det.sy)*sy,200*sx,120*sy,0,0,c.width,c.height);
+    const [top,right,bottom,left]=cal.pts;
+    const features={x,y,source:dartLabel(s.num,s.mult),aspect:src.w/src.h,
+      width:(right[0]-left[0])*view.w,tilt:Math.atan2(bottom[0]-top[0],bottom[1]-top[1])};
+    captures.set(id,{c,dx,dy,H:P.Hinv.map(row=>row.slice()),features});
+    if(captures.size>3)captures.delete(captures.keys().next().value)
+  }catch{ /* A missing camera frame must never interrupt the game. */ }
+}
+function inspectTip(i){
+  marked=null;
+  const id=i==null?null:g.turnDarts[i]?.rec,shot=captures.get(id);
+  $('#lesson').hidden=!enabled||!shot;
+  if($('#lesson').hidden)return;
+  $('#toast').classList.remove('on');
+  const cv=$('#tipCrop'),ctx=cv.getContext('2d'),suggestion=guess(id);
+  const draw=()=>ctx.drawImage(shot.c,0,0);
+  draw();
+  const ok=$('#tipOK');
+  ok.hidden=!suggestion;
+  if(suggestion){
+    marked=suggestion;
+    ok.textContent='Proposition · '+dartLabel(suggestion.num,suggestion.mult)
+  }
+  cv.onclick=e=>{
+    const rect=cv.getBoundingClientRect(),rx=(e.clientX-rect.left)/rect.width,ry=(e.clientY-rect.top)/rect.height;
+    const [x,y]=applyH(shot.H,shot.dx+200*rx,shot.dy+120*ry);
+    if(!Number.isFinite(x+y)||Math.hypot(x,y)>180)return;
+    marked=scoreFromBoard(x,y);
+    draw();ctx.beginPath();ctx.arc(rx*cv.width,ry*cv.height,10,0,2*Math.PI);
+    ctx.strokeStyle='#000';ctx.lineWidth=5;ctx.stroke();ctx.strokeStyle='#36fff3';ctx.lineWidth=3;ctx.stroke();
+    ok.hidden=false;ok.textContent='Valider · '+dartLabel(marked.num,marked.mult)
+  };
+  ok.onclick=()=>{if(marked&&g.turnDarts[i]?.rec===id)commitKp({num:marked.num,mult:marked.mult})}
+}
+$('#learnStart').onchange=$('#learnOn').onchange=e=>{
+  enabled=e.target.checked;if(!enabled)captures.clear();persist();render()
+};
+$('#labExport').onclick=()=>{
+  if(!samples.length){toast('Aucun exemple validé à exporter.');return}
+  const exemples=samples.map(({source,num,mult,x,y,aspect,width,tilt})=>({
+    detection:source,validation:dartLabel(num,mult),num,mult,x,y,aspect,width,tilt
+  }));
+  const file=new Blob([JSON.stringify({app:'Dartix',version:19,exemples})],{type:'application/json'});
+  const a=document.createElement('a');
+  a.download='dartix-corrections.json';a.href=URL.createObjectURL(file);
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),30000);
+};
+$('#forget').onclick=()=>{
+  if(confirm('Effacer les exemples communs à Dartix et au Labo sur ce téléphone ?')){
+    samples=[];captures.clear();persist();render()
+  }
+};
+labStatus();
+
 function startGame(){
+  captures.clear();
   rec.review=null;
   g=newGame({start:cfg.start,doubleOut:cfg.doubleOut,names:cfg.names});
   det.pending=null;undoStack.length=0;det.awaiting='dart';det.switched=false;det.skip=false;det.had=false;
@@ -1187,7 +1317,7 @@ function syncAwaiting(){
 function switchPlayer(removalPending,noUndo){
   if(g.over)return;
   det.review=false;det.pending=null;det.had=false;
-  recConfirm();rec.review=null;
+  recConfirm();rec.review=null;captures.clear();
   if(!noUndo)pushUndo();nextTurn(g);
   det.awaiting=removalPending?'clear':'dart';det.switched=removalPending;
   const p=g.players[g.cur];
@@ -1214,7 +1344,12 @@ function undo(){
   if(!undoStack.length){toast('Rien à annuler');return;}
   const lastDart=g.turnDarts[g.turnDarts.length-1];
   det.pending=null;det.had=false;
+  const current=g;
   g=JSON.parse(undoStack.pop());
+  for(const d of current.turnDarts){
+    const prev=g.turnDarts.find(t=>t.rec===d.rec);
+    if(prev&&d.manual&&(!prev.manual||d.num!==prev.num||d.mult!==prev.mult))saveExample(d.rec,prev.manual?prev:null);
+  }
   det.skip=!!(lastDart&&!lastDart.manual&&lastDart.onBoard&&src.type==='camera');
   det.switched=false;det.awaiting=(g.turnEnded&&!g.over&&g.onBoard>0&&src.type==='camera')?'clear':'dart';
   if(det.skip)toast('Annulé : retire la fléchette si elle est restée plantée');
@@ -1223,6 +1358,7 @@ function undo(){
 function editDart(i,d){
   det.pending=null;
   pushUndo();
+  saveExample(g.turnDarts[i]?.rec,d);
   const old=g.turnDarts[i];if(old&&old.rec!=null)recTruth(old.rec,d===null?{num:0,mult:0,absent:true}:{num:d.num,mult:d.mult});
   const darts=g.turnDarts.map(x=>({...x}));
   if(d===null)darts.splice(i,1);else darts[i]={num:d.num,mult:d.mult,manual:true,onBoard:darts[i].onBoard,rec:darts[i].rec};
@@ -1235,6 +1371,7 @@ function handleSettled(){
   const pending=det.pending;
   det.pending=null;
   if(det.automatic)shiftInto(P.g,P.detail,det.sx,det.sy);
+  if(det.oscillating)alignSwing();
   if(det.skip){rememberFrame(curF());det.skip=false;toast('Image de référence mise à jour');return;}
   const C=curF();
   if(det.automatic&&det.scattered&&det.awaiting==='dart'){
@@ -1293,14 +1430,22 @@ function handleSettled(){
     }
   }
   det.last=res;
+  if(det.oscillating&&(!res.side||res.status!=='dart'||!res.fine||
+     Math.abs(res.tip[1]-res.fine[2]*res.tip[0]-res.fine[3])>4)){
+    det.had=true;det.lastMotion=performance.now();return;
+  }
   if(det.automatic&&det.awaiting==='dart'&&res.status==='dart'){
     // Un retrait éclaircit la cible. Une variation ambiguë exige une vérification.
     let lighter=0,darker=0;
     for(const k of P.idxA){
       const diff=C[k]-P.ref[k]-res.diff.delta;
-      if(diff>35)lighter++;else if(diff< -35)darker++;
+      if(det.oscillating){
+        const v=C[k]-res.diff.delta;
+        if(v>P.hi[k]+35)lighter++;else if(v<P.lo[k]-35)darker++;
+      }else if(diff>35)lighter++;else if(diff< -35)darker++;
     }
     if(lighter>darker){
+      if(det.oscillating){det.had=true;det.lastMotion=performance.now();return}
       rememberFrame(C,true);det.review=lighter<darker*2;if(!det.review)recRef();else recReview('ambigu',res);toast('Retrait ou mouvement ambigu. Vérifie le score.',3500);return;
     }
   }
@@ -1318,6 +1463,10 @@ function handleSettled(){
   }
   if(g.turnEnded)return;
   if(res.status==='none'){
+    if(det.automatic&&!pending&&!res.candidate&&res.diff.cnt>P.minA){
+      det.pending={retryNone:true,time:performance.now(),frame:video.currentTime};
+      det.had=true;return;
+    }
     if(res.candidate){
       const [u,v]=res.candidate;
       if(!pending){
@@ -1330,6 +1479,9 @@ function handleSettled(){
       }
     }
     const suspect=det.automatic&&(det.weak||res.fine||res.diff.cnt>P.minA);
+    // Une faible variation sans pointe n'est pas une nouvelle référence.
+    // Conserver le cliché précédent et sa géométrie pour le prochain lancer.
+    if(det.automatic&&!suspect)return;
     rememberFrame(C,true);
     if(suspect){det.review=true;recReview('non_detecte',res);}else recRef();
     toast("Aucune fléchette détectée. Utilise « + Fléchette » si elle est bien plantée.");return;}
@@ -1350,7 +1502,7 @@ function handleSettled(){
     Math.hypot(fine[0]-res.tip[0],fine[1]-res.tip[1])<=2.5&&
     clearPoint(P.detail,P.detailRef,P.w,P.h,fine,res.diff.delta);
   // Deux observations espacées, dans la même zone et à moins de 4 mm.
-  if(!pending||pending.clear){
+  if(!pending||pending.clear||pending.retryNone){
     det.pending={x,y,score,precise,central,time:performance.now(),frame:video.currentTime};
     det.had=true;
     return;
@@ -1362,6 +1514,9 @@ function handleSettled(){
   if(det.automatic&&!pending.retried&&pending.score&&(!agree||gap>4)){
     det.pending={x,y,score,precise,central,retried:true,time:performance.now(),frame:video.currentTime};
     det.had=true;return;
+  }
+  if(det.oscillating&&(!agree||gap>4)){
+    det.had=true;det.lastMotion=performance.now();return;
   }
   if((central||pending.central)&&!(agree&&precise&&pending.precise&&gap<=1.8)){
     rememberFrame(C,true);
@@ -1378,6 +1533,23 @@ function handleSettled(){
     det.review=true;recReview('incertain',res);toast('Impact incertain. Vérifie la cible et saisis le score avec + Fléchette.',4500);
     return;
   }
+  // Deux localisations peuvent suivre le même axe mais s'arrêter
+  // sur deux secteurs différents, par exemple si les fûts se recouvrent.
+  if(det.automatic&&fine&&!central&&score.num){
+    const [fx,fy]=applyH(P.Hinv,fine[0]+.5+cfg.tipDx,fine[1]+.5+cfg.tipDy);
+    const alt=scoreFromBoard(fx,fy);
+    const conflict=(alt.num!==score.num||alt.mult!==score.mult)&&
+      Math.hypot(fine[0]-res.tip[0],fine[1]-res.tip[1])>P.w*.06;
+    const step=Math.PI/10,angle=Math.atan2(x,-y);
+    const edge=score.r*Math.abs(Math.sin(angle-(Math.floor(angle/step)+.5)*step));
+    const ringDist=Math.min(...[RING.tIn,RING.tOut,RING.dIn,RING.dOut].map(r=>Math.abs(score.r-r)));
+    const limited=res.diff.cnt<P.minA*15;
+    if(conflict||limited&&(edge<1.2||ringDist<1.5)){
+      rememberFrame(C,true);recReview(conflict?'pointes':'fil',res);
+      checkCenter(res.tip[0],res.tip[1],conflict?alt:null);
+      return;
+    }
+  }
   det.lastRaw=res.tip;
   const fx=res.tip[0]+0.5+cfg.tipDx,fy=res.tip[1]+0.5+cfg.tipDy;det.lastFix=[fx,fy];
   const X=x,Y=y,s=score;
@@ -1386,6 +1558,7 @@ function handleSettled(){
   registerDart({num:s.num,mult:s.mult,bx:X,by:Y,onBoard:true},()=>{
     const after=recShot();
     const id=recAdd({before:rec.ref,after,det:{settleMs:Math.round(performance.now()-det.lastMotion),raw:res.tip,fix:[fx,fy],shift:[det.sx,det.sy],status:res.status},detected:{num:s.num,mult:s.mult}});
+    keepCrop(id,X,Y,res.tip[0],res.tip[1],s);
     rec.ref=after;return id;
   });
 }
@@ -1470,8 +1643,64 @@ function coherentMotion(cur,prev,idx,w,limit){
   }
   return false;
 }
+// Comparer les changements persistants à l'intérieur des cases.
+// Les contours qui oscillent dans le voisinage de référence sont exclus.
+// Recaler la cible par rapport à la référence avant de chercher la pointe.
+// Le coût plafonné limite l'influence de la nouvelle fléchette.
+function alignSwing(){
+  const {w,h,sri,sxs,sys,cur,ref}=P;
+  const [cx,cy]=applyH(P.H,0,0);
+  function error(a,x,y){
+    let sum=0;
+    for(let k=0;k<sri.length;k+=2){
+      const u=Math.round(sxs[k]+x-a*(sys[k]-cy));
+      const v=Math.round(sys[k]+y+a*(sxs[k]-cx));
+      sum+=u<0||u>=w||v<0||v>=h?55:Math.min(55,Math.abs(cur[v*w+u]-ref[sri[k]]));
+    }
+    return sum;
+  }
+  let x=det.sx,y=det.sy,a=0,best=error(0,x,y);
+  const initial=best;
+  for(const step of [2,1,.5,.25]){
+    const x0=x,y0=y,a0=a;
+    for(let i=-1;i<=1;i++)for(let j=-1;j<=1;j++)for(let k=-1;k<=1;k++){
+      const u=x0+i*step,v=y0+j*step,angle=a0+k*step/220;
+      const e=error(angle,u,v);
+      if(e<best){best=e;x=u;y=v;a=angle}
+    }
+  }
+  if(best>=initial*.94)return;
+  // Même transformation pour l'image lissée et les détails de la pointe.
+  const [l,t,r,b]=P.bx;
+  for(let v=t;v<b;v++)for(let u=l;u<r;u++){
+    const xx=u+x-a*(v-cy),yy=v+y+a*(u-cx);
+    if(xx<0||yy<0||xx>=w-1||yy>=h-1)continue;
+    const i=v*w+u,j=(yy|0)*w+(xx|0),dx=xx-(xx|0),dy=yy-(yy|0);
+    const p=(1-dx)*(1-dy),q=dx*(1-dy),s=(1-dx)*dy,z=dx*dy;
+    P.curA[i]=Math.round(cur[j]*p+cur[j+1]*q+cur[j+w]*s+cur[j+w+1]*z);
+    P.detail[i]=Math.round(P.g[j]*p+P.g[j+1]*q+P.g[j+w]*s+P.g[j+w+1]*z);
+  }
+}
+function boardVibration(){
+  const {w,h,idx,ref,curA,prevA}=P;
+  if(!P.boundsReady){
+    refBounds(ref,w,h,P.bx,P.tolR||2,P.lo,P.hi,P.tl,P.th);
+    P.boundsReady=true;
+  }
+  let dark=0,light=0,common=0,previous=0,unstable=0;
+  for(let k=0;k<idx.length;k++){
+    const i=idx[k],a=curA[i],b=prevA[i],lo=P.lo[i]-36,hi=P.hi[i]+36;
+    if(a<lo)dark++;
+    if(a>hi)light++;
+    if(b<lo){previous++;if(a<lo)common++}
+    if(Math.abs(a-b)>42&&(a<lo||a>hi||b<lo||b>hi))unstable++;
+  }
+  const max=idx.length*.065;
+  return dark>Math.max(45,P.minA*.65)&&dark+light<max&&dark>light&&
+    common>.65*Math.max(previous,dark)&&unstable<Math.max(idx.length*.003,dark*.48);
+}
 function tick(){
-  if(det.confirming)return;
+  if(det.confirming||!$('#kp').hidden)return;
   if(screen!=='game'||src.type!=='camera'||!P.idx||!g)return;
   if(video.readyState<2)return;
   grab(P.cur);
@@ -1491,10 +1720,13 @@ function tick(){
   if(det.automatic&&det.awaiting==='dart'&&fr>thr&&fr<.12&&
      !coherentMotion(P.curA,P.prevA,P.idx,P.w,thr*.55))fr=0;
   det.scattered=rawMotion>thr&&fr===0;
+  det.oscillating=det.automatic&&!g.over&&!g.turnEnded&&det.awaiting==='dart'&&
+    fr>thr&&fr<.35&&boardVibration();
+  if(det.oscillating)fr=0;
   const need=det.awaiting==="clear"?1400:det.automatic?180:650;
   if(det.automatic&&!det.had&&!g.over&&!g.turnEnded&&det.awaiting==='dart'&&fr<=thr) persistentChange(now);
   if(fr>thr){det.weak=false;det.probe=null;det.pending=null;det.lastMotion=now;det.had=true;}
-  else if(fr<0.02)det.noise=det.noise*0.97+fr*0.03;   // niveau de bruit de la caméra (faible lumière)
+  else if(!det.oscillating&&fr<0.02)det.noise=det.noise*0.97+fr*0.03;   // niveau de bruit de la caméra (faible lumière)
   det.mode=(now-det.lastMotion<need&&det.had)?'moving':'idle';
   if(det.mode==='moving'){if(!det.movingSince)det.movingSince=now;}else det.movingSince=0;
 
@@ -1530,7 +1762,7 @@ function render(){
   let h=[0,1,2].map(i=>{
     const d=g.turnDarts[i];
     if(!d)return `<div class="slot s${i%2+1} empty"><small>Fléchette ${i+1}</small><b>–</b></div>`;
-    return `<button class="slot s${i%2+1} ${dartCls(d)}" data-i="${i}"><small>Fléchette ${i+1}</small><b>${dartLabel(d.num,d.mult)}</b></button>`;
+    return `<button class="slot s${i%2+1} ${dartCls(d)}" data-i="${i}"><small>${guess(d.rec)?'Essayer '+dartLabel(guess(d.rec).num,guess(d.rec).mult)+' ?':'Fléchette '+(i+1)}</small><b>${dartLabel(d.num,d.mult)}</b></button>`;
   }).join('');
   h+=`<div class="slot tot"><small>Total</small><b class="${g.bust?'bust':''}">${g.bust?'BUST':turnTotal(g)}</b></div>`;
   $('#slots').innerHTML=h;
@@ -1754,6 +1986,7 @@ $('#hwZoom').addEventListener('change',async e=>{
 /* ---------- Navigation ---------- */
 const SCREENS=['setup','calib','game'];
 function show(name){
+  if(name==='setup'){captures.clear();$('#tipCrop').getContext('2d').clearRect(0,0,480,288);$('#tipCrop').onclick=null;$('#tipOK').onclick=null}
   if(screen!==name)window.scrollTo(0,0);
   if(name==='setup'&&screen!=='setup')window.stopTablet?.();
   screen=name;
@@ -2080,7 +2313,7 @@ $('#recExport').addEventListener('click',()=>{
   recConfirm();
   if(!rec.items.length){toast('Rien à exporter');return;}
   const used={};rec.items.forEach(o=>{if(o.before)used[o.before]=rec.imgs[o.before];if(o.after)used[o.after]=rec.imgs[o.after];});
-  const blob=new Blob([JSON.stringify({app:'Dartix',version:18,items:rec.items,images:used})],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'Dartix',version:19,items:rec.items,images:used})],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dartix-enregistrement-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 });
 const journalReady=loadJournal();
@@ -2089,7 +2322,7 @@ const journalReady=loadJournal();
 const kp={index:null,mult:1};
 $('#kpGrid').innerHTML=Array.from({length:20},(_,i)=>`<button data-n="${i+1}">${i+1}</button>`).join('');
 function setMultUI(){$$('#kpMult button').forEach(b=>b.classList.toggle('on',+b.dataset.m===kp.mult));}
-function checkCenter(u,v){
+function checkCenter(u,v,alt=null){
   const uncertain=u!=null;
   if(!uncertain)[u,v]=applyH(P.H,0,0);
   const w=160,h=114;
@@ -2100,12 +2333,19 @@ function checkCenter(u,v){
   const row=$('#nearScores');row.replaceChildren();row.hidden=!uncertain;
   if(uncertain){
     const choices=new Map();
+    const offer=({num,mult})=>{
+      if(num&&num!==25)choices.set(mult*100+num,[num,mult]);
+    };
+    if(alt)offer(alt);
     for(const a of [angle,angle-.315,angle+.315]){
       const r=Math.max(radius,RING.outer+1);
       const {num,mult}=scoreFromBoard(r*Math.sin(a),-r*Math.cos(a));
-      if(num&&num!==25)choices.set(num,mult);
+      offer({num,mult});
     }
-    for(const [num,mult] of choices){
+    for(const r of [radius-3,radius+3]){
+      offer(scoreFromBoard(r*Math.sin(angle),-r*Math.cos(angle)));
+    }
+    for(const [num,mult] of choices.values()){
       const btn=document.createElement('button');btn.className='btn';
       btn.textContent=['','S','D','T'][mult]+num;
       btn.onclick=()=>{
@@ -2129,7 +2369,7 @@ for(const id of ['c25','c50','cOther','cCancel']){
    kp.index=null;commitKp({num:25,mult:id==='c50'?2:1});
  };
 }
-function openKeypad(i){kp.index=i;kp.mult=1;$('#kpTitle').textContent=i==null?'Ajouter une fléchette':`Modifier la fléchette ${i+1}`;$('#kpDel').hidden=i==null;setMultUI();$('#kp').hidden=false;}
+function openKeypad(i){kp.index=i;inspectTip(i);kp.mult=1;$('#kpTitle').textContent=i==null?'Ajouter une fléchette':`Modifier la fléchette ${i+1}`;$('#kpDel').hidden=i==null;setMultUI();$('#kp').hidden=false;}
 function commitKp(d){
   $('#kp').hidden=true;
   if(kp.index==null){const rid=recordManual(d);registerDart({num:d.num,mult:d.mult,manual:true,onBoard:d.mult>0,rec:rid});}else editDart(kp.index,d);
@@ -2172,6 +2412,7 @@ syncSettingsUI();renderSetup();show('setup');
     Promise.resolve(window.ggIntro(box)).catch(()=>{}).then(()=>{box.hidden=true;sp.style.visibility='';});
   }
 })();
+
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 
 if(window.tabletHost)window.stopTablet=tabletHost(()=>{
