@@ -144,3 +144,13 @@ body {
  .sheet .seg button{font-size:10px}
  .sheet .grid3 .btn{font-size:10px}
 }
+/* Assistance pendant l'appairage uniquement */
+.lan{font:500 14px/1.4 system-ui;background:#0b1530;border:1px solid #40709a;border-radius:12px;padding:9px;color:#dcf7ff;overflow-wrap:anywhere}
+.lan summary{cursor:pointer;color:#76eaff;font-weight:700;padding:5px}
+.lan p{margin:8px 0;text-align:left}
+.lan[data-access=denied] div{color:#ffd27a}
+.lan[data-access=granted] div,#pairBtn.connected,.receiver #status.connected{color:#75ffba}
+#pair{max-height:92dvh;overflow:auto}
+#pairCode svg{display:block;width:100%;height:auto}
+.receiver main>.lan{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(92%,450px);max-height:95%;overflow:auto;text-align:center;z-index:2}
+.receiver #status:not(.connected){color:#ffe59a;border-color:#ffc36688;background:#291f29}

@@ -3,6 +3,9 @@ const $=id=>document.getElementById(id);
 const [host,key]=location.hash.slice(1).split('.');
 let heartbeat,videoTimeout;
 let peer,channel,media,game,waiting=false,voice=false,selection,multi,retry,timeout,lock;
+const access=networkHelp(document.querySelector('main'),()=>{
+  if(!channel?.open&&host&&key){restart('Nouvelle tentative');clearTimeout(retry);connect()}
+});
 function status(text){$('status').textContent=text}
 function speak(text){
   if(!voice||!window.speechSynthesis)return;
@@ -101,13 +104,14 @@ function retryVideo(){
 }
 function restart(reason){
   clearTimeout(heartbeat);clearTimeout(timeout);clearTimeout(retry);
+  access.show();$('status').classList.remove('connected');
   const old=peer;peer=channel=null;waiting=false;closeVideo();old?.destroy();draw(null);
   status((reason||'Liaison interrompue')+' · nouvel essai');
   retry=setTimeout(connect,Math.min(10000,1800*++attempt))
 }
 function connect(){
   if(!host||!key||!window.Peer){status('Lien incomplet · scanne à nouveau le QR code');draw(null);return}
-  phase='Service PeerJS';
+  access.show();phase='Service PeerJS';
   status('Connexion au service PeerJS…');
   const p=peer=new Peer(crypto.randomUUID(),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
   const failed=e=>{
@@ -140,6 +144,7 @@ function connect(){
       if(c!==channel)return;
       if(s.refused){restart(s.refused);return}
       clearTimeout(timeout);clearTimeout(heartbeat);heartbeat=setTimeout(failed,16000);
+      if(!game){access.hide();$('status').classList.add('connected')}
       phase='Canal des scores';attempt=0;
       if(!game&&!media)videoTimeout=setTimeout(retryVideo,12000);
       if(waiting||s.revision!==game?.revision)draw(s);

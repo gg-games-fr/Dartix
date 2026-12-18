@@ -3,6 +3,13 @@
 function tabletHost(game, execute) {
   const $=s=>document.querySelector(s), dialog=$('#pair');
   let peer,remote,feed,call,key,url,revision=0,last='',timer,expiry,ready=false;
+  const access=networkHelp($('#pairStatus').parentElement,()=>{
+    if(!peer||peer.destroyed){invite();return}
+    if(peer.disconnected){try{peer.reconnect()}catch{}}
+    if(!remote)status('Scanne à nouveau le QR code avec la tablette.')
+  });
+  const panel=dialog.querySelector('.lan');
+  $('#pairCode').before(panel);
   function status(msg){$('#pairStatus').textContent=msg}
   function snapshot(){
     const state=game(),text=JSON.stringify(state);
@@ -32,16 +39,17 @@ function tabletHost(game, execute) {
   }
   function detach(){
     const c=remote;remote=null;c?.close();stopVideo();
+    $('#pairBtn').classList.remove('connected');
     $('#pairBtn').textContent='Connecter une tablette';
     $('#pairCode').hidden=false
   }
   function stop(){
-    clearInterval(timer);clearTimeout(expiry);ready=false;key=url=null;
+    access.hide();clearInterval(timer);clearTimeout(expiry);ready=false;key=url=null;
     const old=peer;peer=null;detach();old?.destroy();
     $('#pairCode').replaceChildren();dialog.close()
   }
   function invite(){
-    dialog.showModal();
+    dialog.showModal();if(!remote)access.show();
     if(peer)return;
     status('Connexion au service d’appairage…');
     if(!window.Peer||!window.qrcode){status('Recharge Dartix dans Chrome avec Internet.');return}
@@ -51,7 +59,7 @@ function tabletHost(game, execute) {
       if(peer!==p)return;
       ready=true;
       if(url){status(remote?'Tablette connectée':'Service rétabli · scanne le QR code');return;}
-      url=new URL('tablette.html?v=21',location.href).href+'#'+id+'.'+key;
+      url=new URL('tablette.html?v=22',location.href).href+'#'+id+'.'+key;
       const qr=qrcode(0,'M');qr.addData(url);qr.make();
       $('#pairCode').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
       status('Scanne ce code avec la tablette sur le même Wi-Fi. Garde ce code privé.');
@@ -75,6 +83,7 @@ function tabletHost(game, execute) {
           }
           clearTimeout(limit);detach();remote=c;
           status('Scores connectés · démarrage vidéo');
+          access.hide();$('#pairBtn').classList.add('connected');
           $('#pairBtn').textContent='Tablette connectée · Gérer';
           $('#pairCode').hidden=true;dialog.close();$('#menu').hidden=true;
           send(true);
@@ -91,7 +100,7 @@ function tabletHost(game, execute) {
       c.on('close',()=>{
         clearTimeout(limit);
         if(c!==remote)return;
-        detach();status('Tablette déconnectée. Reconnexion en attente…');
+        detach();if(dialog.open)access.show();status('Tablette déconnectée. Reconnexion en attente…');
         clearTimeout(expiry);expiry=setTimeout(()=>{if(!remote)stop()},300000)
       });
       c.on('error',()=>c.close())
