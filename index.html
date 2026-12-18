@@ -4,7 +4,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Dartix V20 · Fléchettes</title>
+<title>Dartix V21 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -160,7 +160,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnCam" class="btn big green solid">📷 Caméra · Auto</button>
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
-      <p class="muted">V20 · Cible vide, téléphone vertical, 20 en haut. Touche un score pour le corriger.</p>
+      <p class="muted">V21 · Cible vide, téléphone vertical, 20 en haut. Touche un score pour le corriger.</p>
       <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Ajouter les photos avant/après au journal local</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
@@ -954,7 +954,7 @@ function average(p,start){return p.thrown?(start-p.remaining)/p.thrown*3:0;}
 </script>
 
 <!-- ============ APPLICATION ============ -->
-<script src="vendor/peer.js"></script><script src="vendor/qr.js"></script><script src="host.js"></script>
+<script src="vendor/peer.js"></script><script src="vendor/qr.js"></script><script src="host.js?v=21"></script>
 <script>
 
 (()=>{
@@ -1256,7 +1256,7 @@ $('#labExport').onclick=()=>{
   const exemples=samples.map(({source,num,mult,x,y,aspect,width,tilt})=>({
     detection:source,validation:dartLabel(num,mult),num,mult,x,y,aspect,width,tilt
   }));
-  const file=new Blob([JSON.stringify({app:'Dartix',version:20,exemples})],{type:'application/json'});
+  const file=new Blob([JSON.stringify({app:'Dartix',version:21,exemples})],{type:'application/json'});
   const a=document.createElement('a');
   a.download='dartix-corrections.json';a.href=URL.createObjectURL(file);
   document.body.appendChild(a);a.click();a.remove();
@@ -1286,6 +1286,7 @@ function rememberFrame(frame,detailReady=false){
 }
 function registerDart(d,saveImpact){
   if(!g||g.over)return;
+  if(det.switched&&src.type==='camera'&&d.manual){det.switched=false;det.awaiting='dart';}
   if(g.turnEnded){toast('Tour terminé : retire les fléchettes');return;}
   if(d.manual&&d.rec==null)d.rec=recordManual(d);
   if(d.manual&&src.type==='camera'){
@@ -1320,25 +1321,61 @@ function switchPlayer(removalPending,noUndo){
   det.review=false;det.pending=null;det.had=false;
   recConfirm();rec.review=null;captures.clear();
   if(!noUndo)pushUndo();nextTurn(g);
-  det.awaiting=removalPending?'clear':'dart';det.switched=removalPending;
+  det.clearSince=0;det.awaiting=removalPending?'clear':'dart';det.switched=removalPending;
   const p=g.players[g.cur];
-  emit('turn',{player:p.name,remaining:p.remaining});say(`${p.name}, à toi`);render();
+  emit('turn',{player:p.name,remaining:p.remaining});if(!removalPending)say(`${p.name}, à toi`);render();
+}
+// Comparer à la cible vide, indépendamment de la dernière fléchette.
+// Une variation globale de luminosité et un décalage de 2 px sont tolérés.
+function emptyBoard(){
+  const {idx,w,curA,empty}=P;
+  if(!empty)return false;
+  let delta=0,changed=0;
+  for(let j=0;j<idx.length;j+=9)delta+=curA[idx[j]]-empty[idx[j]];
+  delta/=Math.ceil(idx.length/9);
+  const max=Math.max(22,P.minA*.5);
+  for(const i of idx){
+    if(i<2*w||i>=empty.length-2*w||i%w<2||i%w>=w-2)continue;
+    const v=curA[i]-delta;
+    if(Math.abs(v-empty[i])<30)continue;
+    if(v<Math.min(empty[i-2],empty[i+2],empty[i-w*2],empty[i+w*2])-30||
+       v>Math.max(empty[i-2],empty[i+2],empty[i-w*2],empty[i+w*2])+30){
+      if(++changed>max)return false;
+    }
+  }
+  return true;
+}
+function watchRemoval(now,stable){
+  if(!stable){det.clearSince=0;return;}
+  if(video.currentTime===det.clearFrame)return;
+  det.clearFrame=video.currentTime;
+  if(!emptyBoard()){det.clearSince=0;return;}
+  if(!det.clearSince)det.clearSince=now;
+  if(now-det.clearSince>=300)onClearDetected();
 }
 function onNext(){
   if(!g||g.over)return;
-  const pending=g.onBoard>0&&src.type==='camera'&&!det.switched&&det.awaiting==='clear'||(!g.turnEnded&&g.onBoard>0&&src.type==='camera');
+  if(det.switched&&det.awaiting==='clear'){
+    if(video.readyState<2)return;
+    grab(P.cur);stabilize(true);onClearDetected();return;
+  }
+  const pending=g.onBoard>0&&src.type==='camera';
   recConfirm();
   pushUndo();
   if(!g.turnEnded&&g.turnDarts.length){g.turnEnded=true;say(`Total ${turnTotal(g)}`);emit('turnEnd',{player:g.players[g.cur].name,total:turnTotal(g),remaining:g.players[g.cur].remaining});}
   if(src.type==='camera'){grab(P.cur);stabilize();}
   switchPlayer(pending,true);
+  if(pending)return;
   if(src.type==='camera')rememberFrame(curF());
   recRef();
 }
 function onClearDetected(){
+  det.clearSince=0;det.pending=null;det.had=false;det.skip=false;det.big=0;
+  det.mode='idle';det.movingSince=0;det.lastMotion=0;
+  P.empty.set(curF());P.prevA.set(curF());
   recConfirm();rec.review=null;
   rememberFrame(curF());recRef();
-  if(det.switched){det.awaiting='dart';det.switched=false;render();return;}
+  if(det.switched){det.awaiting='dart';det.switched=false;say(g.players[g.cur].name+', à toi');render();return;}
   if(g.turnEnded&&!g.over)switchPlayer(false,true);else det.awaiting='dart';
 }
 function undo(){
@@ -1452,16 +1489,7 @@ function handleSettled(){
   }
   if(cfg.debug)paintDebug();
   if(!g||g.over)return;
-  if(det.awaiting==='clear'){
-    if(res.status!=='none'){
-      if(!pending){
-        det.pending={clear:true,time:performance.now(),frame:video.currentTime};
-        det.had=true;return;
-      }
-      det.big=0;onClearDetected();
-    }
-    return;
-  }
+  if(det.awaiting==='clear')return;
   if(g.turnEnded)return;
   if(res.status==='none'){
     if(det.automatic&&!pending&&!res.candidate&&res.diff.cnt>P.minA){
@@ -1709,6 +1737,7 @@ function tick(){
   const now=performance.now();
   if(det.automatic&&!g.over){
     if(!aligned()){
+      det.clearSince=0;
       det.pending=null;det.had=false;
       if(!det.lostSince)det.lostSince=now;
       renderStatus();if(now-det.lostSince>900)beginSearch();
@@ -1724,7 +1753,12 @@ function tick(){
   det.oscillating=det.automatic&&!g.over&&!g.turnEnded&&det.awaiting==='dart'&&
     fr>thr&&fr<.35&&boardVibration();
   if(det.oscillating)fr=0;
-  const need=det.awaiting==="clear"?1400:det.automatic?180:650;
+  if(det.awaiting==='clear'&&!g.over){
+    watchRemoval(now,fr<=Math.max(thr,.005));
+    P.prevA.set(P.curA);renderStatus();return;
+  }
+  det.clearSince=0;
+  const need=det.automatic?180:650;
   if(det.automatic&&!det.had&&!g.over&&!g.turnEnded&&det.awaiting==='dart'&&fr<=thr) persistentChange(now);
   if(fr>thr){det.weak=false;det.probe=null;det.pending=null;det.lastMotion=now;det.had=true;}
   else if(!det.oscillating&&fr<0.02)det.noise=det.noise*0.97+fr*0.03;   // niveau de bruit de la caméra (faible lumière)
@@ -1745,7 +1779,7 @@ function renderStatus(){
   let c='',m='',s='';
   if(g.over){c='off';m='PARTIE TERMINÉE';}
   else if(det.lostSince){c='mv';m='CIBLE EN MOUVEMENT';s='Comptage en pause';}
-  else if(det.awaiting==='clear'){c='cl';m='RETIRE LES FLÈCHETTES';s='Dartix attend une cible vide';}
+  else if(det.awaiting==='clear'){c='cl';m='RETIRE LES FLÈCHETTES';s=det.switched?'Si elle est vide, touche « Cible vide »':'Dartix attend une cible vide';}
   else if(det.mode==='moving'){c='mv';m='MOUVEMENT…';s=(det.movingSince&&performance.now()-det.movingSince>5000)?'Image instable : fixe le téléphone, évite les reflets':'Analyse en cours';}
   else if(det.review){c='mv';m='SCORE NON AJOUTÉ';s='Si tu as lancé, touche + Fléchette';}
   else if(src.type==='photo'){m='MODE PHOTO';s='Charge la photo suivante ou touche la cible';}
@@ -1767,7 +1801,7 @@ function render(){
   }).join('');
   h+=`<div class="slot tot"><small>Total</small><b class="${g.bust?'bust':''}">${g.bust?'BUST':turnTotal(g)}</b></div>`;
   $('#slots').innerHTML=h;
-  $('#btnNext .t').textContent=g.turnEnded?'JOUEUR SUIVANT':'FIN DE TOUR';
+  $('#btnNext .t').textContent=det.switched?'CIBLE VIDE ✓':g.turnEnded?'JOUEUR SUIVANT':'FIN DE TOUR';
   $('#btnPhotoNext').hidden=src.type!=='photo';
   renderStatus();
 }
@@ -2074,7 +2108,7 @@ function validateCalib(automatic=false){
   if(!computeH()){toast('Calibration impossible : les points sont mal placés');return;}
   if(det.automatic&&!cfg.autoGridSet){cfg.grid=false;cfg.autoGridSet=true;saveCfg();}
   det.probe=null;det.weak=false;det.review=false;det.lostSince=0;det.lastRaw=null;det.lastFix=null;
-  prepareDetector();grab(P.ref);P.detailRef.set(P.g);recRef();P.prev.set(P.ref);P.cur.set(P.ref);P.curA.set(P.ref);P.prevA.set(P.ref);det.sx=0;det.sy=0;det.movingSince=0;
+  prepareDetector();grab(P.ref);P.empty=P.ref.slice();det.clearSince=0;P.detailRef.set(P.g);recRef();P.prev.set(P.ref);P.cur.set(P.ref);P.curA.set(P.ref);P.prevA.set(P.ref);det.sx=0;det.sy=0;det.movingSince=0;
   if(src.frozen){setFrozen(false);det.needFull=true;}   // l'image figée sert de référence ; le suivi recale ensuite le direct dessus
   if(src.type==='camera')saveCal();
   if(!g)startGame();
@@ -2314,7 +2348,7 @@ $('#recExport').addEventListener('click',()=>{
   recConfirm();
   if(!rec.items.length){toast('Rien à exporter');return;}
   const used={};rec.items.forEach(o=>{if(o.before)used[o.before]=rec.imgs[o.before];if(o.after)used[o.after]=rec.imgs[o.after];});
-  const blob=new Blob([JSON.stringify({app:'Dartix',version:20,items:rec.items,images:used})],{type:'application/json'});
+  const blob=new Blob([JSON.stringify({app:'Dartix',version:21,items:rec.items,images:used})],{type:'application/json'});
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='dartix-enregistrement-'+new Date().toISOString().slice(0,10)+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
 });
 const journalReady=loadJournal();
@@ -2422,7 +2456,7 @@ if(window.tabletHost)window.stopTablet=tabletHost(()=>{
   return {active:true,blocked:!$('#kp').hidden,check:!!check,
     image:check?$('#closeup').toDataURL('image/jpeg',.65):null,
     players:g.players.map(p=>({name:p.name,score:p.remaining,avg:average(p,g.start).toFixed(1),last:p.last})),
-    cur:g.cur,start:g.start,bust:g.bust,over:g.over,end:g.turnEnded,
+    cur:g.cur,start:g.start,bust:g.bust,over:g.over,end:g.turnEnded,clearing:det.switched,
     total:turnTotal(g),undo:!!undoStack.length,
     darts:g.turnDarts.map(d=>({label:dartLabel(d.num,d.mult),voice:dartSpeech(d.num,d.mult)})),
     message:$('#bannerMain').textContent};

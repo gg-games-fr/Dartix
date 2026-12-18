@@ -15,9 +15,23 @@ function tabletHost(game, execute) {
     const before=revision,state=snapshot();
     if(force||before!==revision||Date.now()-lastSent>3500){remote.send(state);lastSent=Date.now()}
   }
-  function detach(){
-    const c=remote;remote=null;c?.close();call?.close();call=null;
+  function stopVideo(){
+    const old=call;call=null;old?.close();
     feed?.getTracks().forEach(t=>t.stop());feed=null;
+  }
+  function videoCall(c){
+    stopVideo();
+    const unavailable=()=>status('Scores connectés · vidéo indisponible');
+    if(!ready||!$('#stage').captureStream){unavailable();return}
+    try{
+      feed=$('#stage').captureStream(10);
+      const active=call=peer.call(c.peer,feed);
+      const failed=()=>{if(call===active&&remote===c){stopVideo();unavailable()}};
+      active.on('error',failed);active.on('close',failed);
+    }catch{stopVideo();unavailable()}
+  }
+  function detach(){
+    const c=remote;remote=null;c?.close();stopVideo();
     $('#pairBtn').textContent='Connecter une tablette';
     $('#pairCode').hidden=false
   }
@@ -30,44 +44,44 @@ function tabletHost(game, execute) {
     dialog.showModal();
     if(peer)return;
     status('Connexion au service d’appairage…');
-    if(!window.Peer||!window.qrcode||!$('#stage').captureStream){status('Recharge Dartix dans Chrome avec Internet.');return}
+    if(!window.Peer||!window.qrcode){status('Recharge Dartix dans Chrome avec Internet.');return}
     key=crypto.randomUUID();
-    const p=peer=new Peer(crypto.randomUUID(),{config:{iceServers:[]}});
+    const p=peer=new Peer(crypto.randomUUID(),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
     p.on('open',id=>{
       if(peer!==p)return;
       ready=true;
-      if(url)return;
-      url=new URL('tablette.html',location.href).href+'#'+id+'.'+key;
+      if(url){status(remote?'Tablette connectée':'Service rétabli · scanne le QR code');return;}
+      url=new URL('tablette.html?v=21',location.href).href+'#'+id+'.'+key;
       const qr=qrcode(0,'M');qr.addData(url);qr.make();
       $('#pairCode').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
       status('Scanne ce code avec la tablette sur le même Wi-Fi. Garde ce code privé.');
       expiry=setTimeout(()=>{if(!remote)stop()},300000)
     });
-    p.on('disconnected',()=>{ready=false});
+    p.on('disconnected',()=>{if(peer===p){ready=false;status('Service PeerJS déconnecté · nouvel essai automatique')}});
     p.on('error',e=>{
       if(peer!==p)return;
       if(p.destroyed){stop();dialog.showModal();status('Service indisponible. Ferme puis réessaie.')}
       else if(!remote)status('Connexion interrompue. Vérifie Internet et le Wi-Fi.')
     });
     p.on('connection',c=>{
+      if(!remote)status('Tablette détectée · vérification du code…');
       const limit=setTimeout(()=>{if(c!==remote)c.close()},12000);
       c.on('data',msg=>{
         if(!msg||peer!==p)return;
         if(c!==remote){
-          if(msg.join!==key||remote?.open){c.close();return}
+          if(msg.join!==key||remote?.open){
+            c.send({refused:remote?.open?'Un écran est déjà connecté':'Code invalide · rescanner'});
+            setTimeout(()=>c.close(),500);return
+          }
           clearTimeout(limit);detach();remote=c;
-          status('Tablette connectée · vidéo et commandes actives');
+          status('Scores connectés · démarrage vidéo');
           $('#pairBtn').textContent='Tablette connectée · Gérer';
           $('#pairCode').hidden=true;dialog.close();$('#menu').hidden=true;
           send(true);
-          try{
-            feed=$('#stage').captureStream(10);
-            call=p.call(c.peer,feed);
-            call.on('error',()=>c.close());
-            call.on('close',()=>{if(c===remote)c.close()})
-          }catch{c.close()}
-          return
+          videoCall(c);return
         }
+        if(msg.video==='retry'){videoCall(c);return}
+        if(msg.video==='ok'){status('Tablette connectée · scores et vidéo');return}
         const state=snapshot();
         if(msg.revision===revision&&state.active&&!state.blocked){
           revision++;execute(msg,state)

@@ -53,7 +53,7 @@ function draw(s){
   for(const id of ['left','right','throws'])$(id).replaceChildren();
   $('add').disabled=$('next').disabled=$('undo').disabled=true;
   if(!s?.active){$('msg').textContent='En attente de la partie';return}
-  status('● Connecté · '+s.start);
+  status($('live').videoWidth?'● Connecté · '+s.start:'Scores actifs · attente vidéo');
   const changed=prev?.active&&JSON.stringify(prev.darts)!==JSON.stringify(s.darts);
   s.players.forEach((p,i)=>{
     const card=document.createElement('article');
@@ -74,7 +74,7 @@ function draw(s){
     $('throws').append(b)
   }
   $('msg').textContent=s.over?s.players[s.cur].name+' gagne !':s.blocked?'Saisie sur le téléphone':s.check?'Impact à vérifier':s.bust?'Tour annulé':s.message;
-  $('next').textContent=s.end?'Joueur suivant →':'Fin de tour →';
+  $('next').textContent=s.clearing?'Cible vide ✓':s.end?'Joueur suivant →':'Fin de tour →';
   $('add').textContent=s.check?'Vérifier':'+ Fléchette';
   $('next').disabled=blocked||s.check;
   $('undo').disabled=!s.undo||s.blocked||s.check;
@@ -84,36 +84,89 @@ function draw(s){
   else if(prev?.active&&s.cur!==prev.cur)speak(s.players[s.cur].name+', à toi');
   else if(changed&&s.darts.length>prev.darts.length)speak(s.darts.at(-1).voice+(s.end?', total '+s.total:''))
 }
-function restart(){
-  clearTimeout(heartbeat);clearTimeout(videoTimeout);clearTimeout(timeout);clearTimeout(retry);
-  const old=peer;peer=channel=media=null;old?.destroy();$('live').srcObject=null;draw(null);
-  status('Reconnexion… Vérifie le Wi-Fi et le partage');
-  retry=setTimeout(connect,3200)
+let videoRetry,attempt=0,phase;
+function closeVideo(){
+  clearTimeout(videoTimeout);clearTimeout(videoRetry);
+  const old=media;media=null;old?.close();$('live').srcObject=null
+}
+function retryVideo(){
+  closeVideo();
+  if(!channel?.open||!game)return;
+  status('Scores actifs · reprise vidéo…');
+  videoRetry=setTimeout(()=>{
+    if(!channel?.open||!game)return;
+    channel.send({video:'retry'});
+    videoTimeout=setTimeout(retryVideo,12000)
+  },3500)
+}
+function restart(reason){
+  clearTimeout(heartbeat);clearTimeout(timeout);clearTimeout(retry);
+  const old=peer;peer=channel=null;waiting=false;closeVideo();old?.destroy();draw(null);
+  status((reason||'Liaison interrompue')+' · nouvel essai');
+  retry=setTimeout(connect,Math.min(10000,1800*++attempt))
 }
 function connect(){
-  if(!host||!key||!window.Peer){status('Scanne à nouveau le QR code du téléphone');draw(null);return}
-  const p=peer=new Peer(crypto.randomUUID(),{config:{iceServers:[]}});
-  const failed=()=>{if(peer===p)restart()};
-  timeout=setTimeout(failed,18000);
-  p.on('error',failed);p.on('close',failed);
-  p.on('open',()=>{
+  if(!host||!key||!window.Peer){status('Lien incomplet · scanne à nouveau le QR code');draw(null);return}
+  phase='Service PeerJS';
+  status('Connexion au service PeerJS…');
+  const p=peer=new Peer(crypto.randomUUID(),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
+  const failed=e=>{
     if(peer!==p)return;
+    if(e?.type==='peer-unavailable')restart('Téléphone introuvable · vérifie le QR code');
+    else if(e?.type==='network'||e?.type==='server-error')restart('Service PeerJS inaccessible');
+    else restart(phase+' · délai dépassé ou coupure')
+  };
+  function deadline(ms){clearTimeout(timeout);timeout=setTimeout(failed,ms)}
+  deadline(15000);
+  p.on('error',e=>{
+    if(p!==peer)return;
+    if(channel?.open&&game){
+      if(p.disconnected&&!p.destroyed){try{p.reconnect()}catch{}}
+      return
+    }
+    failed(e)
+  });
+  p.on('close',failed);
+  p.on('open',()=>{
+    if(peer!==p||channel)return;
+    phase='Liaison directe Wi-Fi';status('Connexion directe au téléphone…');deadline(20000);
     const c=channel=p.connect(host,{reliable:true});
-    c.on('open',()=>c.send({join:key}));
+    c.on('open',()=>{
+      if(channel!==c)return;
+      phase='Validation du QR code';status('Vérification du partage…');deadline(10000);
+      c.send({join:key})
+    });
     c.on('data',s=>{
       if(c!==channel)return;
-      clearTimeout(heartbeat);heartbeat=setTimeout(failed,16000);
-      if(!game)videoTimeout=setTimeout(()=>{if(!$('live').videoWidth)failed()},18000);
+      if(s.refused){restart(s.refused);return}
+      clearTimeout(timeout);clearTimeout(heartbeat);heartbeat=setTimeout(failed,16000);
+      phase='Canal des scores';attempt=0;
+      if(!game&&!media)videoTimeout=setTimeout(retryVideo,12000);
       if(waiting||s.revision!==game?.revision)draw(s);
       awake()
     });
     c.on('close',failed);c.on('error',failed)
   });
   p.on('call',call=>{
-    if(call.peer!==host||p!==peer||media){call.close();return}
-    media=call;call.on('stream',stream=>{if(media===call)$('live').srcObject=stream});
-    call.on('error',failed);call.on('close',failed);call.answer()
+    if(call.peer!==host||p!==peer||!channel?.open){call.close();return}
+    closeVideo();media=call;
+    const lost=()=>{if(media===call)retryVideo()};
+    videoTimeout=setTimeout(lost,12000);
+    call.on('stream',stream=>{
+      if(media!==call)return;
+      const live=$('live');
+      live.onplaying=()=>{
+        if(media!==call)return;
+        clearTimeout(videoTimeout);
+        if(channel?.open)channel.send({video:'ok'});
+        if(game?.active)status('● Connecté · '+game.start)
+      };
+      stream.getVideoTracks().forEach(track=>track.onended=lost);
+      live.srcObject=stream;
+    });
+    call.on('error',lost);call.on('close',lost);call.answer()
   })
 }
-document.onvisibilitychange=()=>{if(!document.hidden){awake();if(!channel?.open)restart()}};
+document.onvisibilitychange=()=>{if(!document.hidden){awake();if(!channel?.open)restart('Retour au premier plan')}};
+addEventListener('online',()=>{if(!channel?.open)restart('Réseau rétabli')});
 draw(null);connect();
