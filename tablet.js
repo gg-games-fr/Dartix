@@ -51,6 +51,8 @@ function openPad(i){
   $('pad').showModal()
 }
 function draw(s){
+  if(!s?.active||!game?.active||JSON.stringify(s.box)!==JSON.stringify(game.box))window.boxPreview(s?.box,!!s?.active);
+
   const prev=game;game=s;waiting=false;clearTimeout(timeout);
   if(!s||prev?.revision!==s.revision)$('pad').close();
   for(const id of ['left','right','throws'])$(id).replaceChildren();

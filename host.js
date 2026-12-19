@@ -1,7 +1,7 @@
 // One temporary invitation, one controller. The pairing secret travels
 // inside the encrypted data channel, never in the signalling metadata.
-function tabletHost(game, execute) {
-  const $=s=>document.querySelector(s), dialog=$('#pair');
+function tabletHost(game, execute,dmd=false) {
+  const $=s=>document.querySelector(dmd?s.replace("#pair","#speaker"):s), dialog=$('#pair');
   let peer,remote,feed,call,key,url,revision=0,last='',timer,expiry,ready=false;
   const access=networkHelp($('#pairStatus').parentElement,()=>{
     if(!peer||peer.destroyed){invite();return}
@@ -28,7 +28,7 @@ function tabletHost(game, execute) {
   }
   function videoCall(c){
     stopVideo();
-    const unavailable=()=>status('Scores connectés · vidéo indisponible');
+    const unavailable=()=>status(dmd?'DMD connecté':'Scores connectés · vidéo indisponible');
     if(!ready||!$('#stage').captureStream){unavailable();return}
     try{
       feed=$('#stage').captureStream(10);
@@ -40,7 +40,7 @@ function tabletHost(game, execute) {
   function detach(){
     const c=remote;remote=null;c?.close();stopVideo();
     $('#pairBtn').classList.remove('connected');
-    $('#pairBtn').textContent='Connecter une tablette';
+    $('#pairBtn').textContent=dmd?'Connecter un DMD virtuel':'Connecter une tablette';
     $('#pairCode').hidden=false
   }
   function stop(){
@@ -59,7 +59,7 @@ function tabletHost(game, execute) {
       if(peer!==p)return;
       ready=true;
       if(url){status(remote?'Tablette connectée':'Service rétabli · scanne le QR code');return;}
-      url=new URL('tablette.html?v=22',location.href).href+'#'+id+'.'+key;
+      url=new URL(dmd?'son.html':'tablette.html?v=23',location.href).href+'#'+id+'.'+key;
       const qr=qrcode(0,'M');qr.addData(url);qr.make();
       $('#pairCode').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
       status('Scanne ce code avec la tablette sur le même Wi-Fi. Garde ce code privé.');
@@ -82,14 +82,15 @@ function tabletHost(game, execute) {
             setTimeout(()=>c.close(),500);return
           }
           clearTimeout(limit);detach();remote=c;
-          status('Scores connectés · démarrage vidéo');
+          status(dmd?'DMD connecté':'Scores connectés · démarrage vidéo');
           access.hide();$('#pairBtn').classList.add('connected');
-          $('#pairBtn').textContent='Tablette connectée · Gérer';
+          $('#pairBtn').textContent=dmd?'DMD connecté · Gérer':'Tablette connectée · Gérer';
           $('#pairCode').hidden=true;dialog.close();$('#menu').hidden=true;
           send(true);
-          videoCall(c);return
+          if(!dmd)videoCall(c);return
         }
-        if(msg.video==='retry'){videoCall(c);return}
+        if(dmd)return;
+        if(msg.video==='retry'){if(!dmd)videoCall(c);return}
         if(msg.video==='ok'){status('Tablette connectée · scores et vidéo');return}
         const state=snapshot();
         if(msg.revision===revision&&state.active&&!state.blocked){
@@ -108,7 +109,7 @@ function tabletHost(game, execute) {
     timer=setInterval(()=>{
       if(!ready&&p.disconnected&&!p.destroyed&&Date.now()-(p.retryAt||0)>4000)try{p.retryAt=Date.now();p.reconnect()}catch{}
       if(remote?.open)send()
-    },250)
+    },dmd?80:250)
   }
   $('#pairBtn').onclick=invite;
   $('#pairStop').onclick=stop;

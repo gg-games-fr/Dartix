@@ -1,10 +1,11 @@
 <!DOCTYPE html>
 <html lang="fr">
 <head>
-<link rel="manifest" href="manifest.webmanifest">
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Dartix V22 · Fléchettes</title>
+<link rel="manifest" href="manifest.webmanifest">
+<title>Dartix V23 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -160,7 +161,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnCam" class="btn big green solid">📷 Caméra · Auto</button>
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
-      <p class="muted">V22 · Cible vide, téléphone vertical, 20 en haut. Touche un score pour le corriger.</p>
+      <p class="muted">V23 · Cible vide, téléphone vertical, 20 en haut. Touche un score pour le corriger.</p>
       <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Ajouter les photos avant/après au journal local</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
@@ -314,7 +315,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
 <div id="menu" class="modal" hidden>
   <div class="sheet" style="--c:var(--rd)">
     <div class="sheet-h"><b>Menu</b><button id="menuClose" class="iconbtn" aria-label="Fermer">✕</button></div>
-    <button class="btn green" id="pairBtn" style="width:100%">Connecter une tablette</button>
+    <button class="btn green" id="pairBtn" style="width:100%">Connecter une tablette</button><button class="btn" id="speakerBtn" style="width:100%">Connecter un DMD virtuel</button>
     <div class="set">
       <label class="chk"><input type="checkbox" id="learnOn"> Apprentissage local</label>
       <p class="muted" id="labInfo"></p>
@@ -455,7 +456,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
 @media(max-width:360px){.pcard .av{display:none}.top{gap:2px}.steps li{padding:3px}.rowB{gap:3px}}
 
 </style>
-<link rel="stylesheet" href="arcade.css?v=22">
+<link rel="stylesheet" href="arcade.css?v=23">
 
 <!-- ============ LOGIQUE PURE (testée à part) ============ -->
 <dialog id="pair" style="background:#100a26;color:white;border:2px solid cyan;border-radius:20px;margin:auto;padding:16px;width:min(92vw,390px);text-align:center">
@@ -464,6 +465,12 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
 <p id="pairStatus" style="margin:12px 0"></p>
 <div class="row"><button id="pairCopy" class="btn">Copier le lien</button><button class="btn green" id="pairHide">Masquer</button></div>
 <button id="pairStop" class="btn red" style="margin-top:12px">Arrêter le partage</button>
+</dialog><dialog id="speaker" style="background:#100a26;color:white;border:2px solid cyan;border-radius:20px;margin:auto;padding:16px;width:min(92vw,390px);text-align:center">
+<h3>DMD sonore</h3>
+<div id="speakerCode" style="background:white;width:min(100%,45dvh);margin:12px auto"></div>
+<p id="speakerStatus" style="margin:12px 0"></p>
+<div class="row"><button id="speakerCopy" class="btn">Copier le lien</button><button class="btn green" id="speakerHide">Masquer</button></div>
+<button id="speakerStop" class="btn red" style="margin-top:12px">Arrêter le partage</button>
 </dialog>
 <script id="logic">
 
@@ -954,7 +961,7 @@ function average(p,start){return p.thrown?(start-p.remaining)/p.thrown*3:0;}
 </script>
 
 <!-- ============ APPLICATION ============ -->
-<script src="network.js?v=22"></script><script src="vendor/peer.js"></script><script src="vendor/qr.js"></script><script src="host.js?v=22"></script>
+<script src="virtual.js"></script><script src="network.js?v=23"></script><script src="vendor/peer.js"></script><script src="vendor/qr.js"></script><script src="host.js?v=23"></script>
 <script>
 
 (()=>{
@@ -1791,8 +1798,25 @@ function renderStatus(){
 }
 const AV='<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.2"/><path d="M3.5 21c.7-4.6 4.2-7 8.5-7s7.8 2.4 8.5 7z"/></svg>';
 function dartCls(d){if(!d)return 'empty';if(!d.mult)return 'miss';if(d.num===25&&d.mult===2)return 'bull';if(d.mult===3)return 'tpl';if(d.mult===2)return 'dbl';return '';}
+function showDmd(...args){
+ window.boxSeq=(window.boxSeq||0)+1;
+ window.liveBox=args;
+ window.boxPreview(args);
+}
+let lastBoxState='',boxTimer;
+function updateBox(){
+ const darts=g.turnDarts,d=darts[darts.length-1],total=turnTotal(g);
+ const kind=g.over?5:g.bust?4:total===180?6:d?2:1;
+ const args=[kind,d?.num||0,d?.mult||0,g.players[g.cur].remaining,g.cur+1,total];
+ const key=JSON.stringify([args,darts.length,g.turnEnded]);
+ if(key===lastBoxState)return;
+ lastBoxState=key;clearTimeout(boxTimer);
+ showDmd(...args);
+ if(kind===2&&g.turnEnded)boxTimer=setTimeout(()=>showDmd(3,0,0,...args.slice(3)),1400);
+}
 function render(){
   if(!g)return;
+  updateBox();
   $('#scoreboard').innerHTML=g.players.map((p,i)=>`<div class="pcard p${i%4} ${i===g.cur&&!g.over?'cur':''}"><div class="av">${AV}</div><div class="pi"><div class="pname">${esc(p.name)}</div><div class="prem">${p.remaining}</div><div class="pmeta"><span>Moy. ${average(p,g.start).toFixed(1)}</span><span>Dernier ${p.last==null?'–':p.last}</span></div></div></div>`).join('');
   let h=[0,1,2].map(i=>{
     const d=g.turnDarts[i];
@@ -2021,9 +2045,10 @@ $('#hwZoom').addEventListener('change',async e=>{
 /* ---------- Navigation ---------- */
 const SCREENS=['setup','calib','game'];
 function show(name){
+  if(name!=="game")window.boxPreview(null,false);
   if(name==='setup'){captures.clear();$('#tipCrop').getContext('2d').clearRect(0,0,480,288);$('#tipCrop').onclick=null;$('#tipOK').onclick=null}
   if(screen!==name)window.scrollTo(0,0);
-  if(name==='setup'&&screen!=='setup')window.stopTablet?.();
+  if(name==='setup'&&screen!=='setup'){window.stopTablet?.();window.stopSpeaker?.()}
   screen=name;
   $('#gameZoomRow').hidden=name!=='game'||src.type!=='camera';
   $('#framing').hidden=name==='game'&&src.type!=='camera';
@@ -2450,10 +2475,11 @@ syncSettingsUI();renderSetup();show('setup');
 
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 
+window.stopSpeaker=tabletHost(()=>({box:window.liveBox||[0,0,0,0,1,0],seq:window.boxSeq||0}),null,true);
 if(window.tabletHost)window.stopTablet=tabletHost(()=>{
   if(!g||screen!=='game')return {active:false};
   const check=det.confirming&&!$('#centralCheck').hidden;
-  return {active:true,blocked:!$('#kp').hidden,check:!!check,
+  return {active:true,box:window.liveBox,blocked:!$('#kp').hidden,check:!!check,
     image:check?$('#closeup').toDataURL('image/jpeg',.65):null,
     players:g.players.map(p=>({name:p.name,score:p.remaining,avg:average(p,g.start).toFixed(1),last:p.last})),
     cur:g.cur,start:g.start,bust:g.bust,over:g.over,end:g.turnEnded,clearing:det.switched,

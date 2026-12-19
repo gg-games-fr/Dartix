@@ -154,3 +154,9 @@ body {
 #pairCode svg{display:block;width:100%;height:auto}
 .receiver main>.lan{position:absolute;inset:50% auto auto 50%;transform:translate(-50%,-50%);width:min(92%,450px);max-height:95%;overflow:auto;text-align:center;z-index:2}
 .receiver #status:not(.connected){color:#ffe59a;border-color:#ffc36688;background:#291f29}
+#matrice:not([hidden]){position:absolute;inset:0;display:grid;place-items:center;z-index:4;background:radial-gradient(ellipse,#151036,#030511);container-type:size}
+#matrice canvas{display:block;position:static;width:min(94cqw,180cqh);height:auto;image-rendering:pixelated;box-shadow:0 0 15px #127cd580}
+.receiver main #simulateur{position:absolute;top:3px;right:5px;z-index:5;min-height:32px;padding:4px 10px}
+#simulateur[hidden]{display:none}
+#simulateur[aria-pressed=true]{color:#ffdc63;border-color:#ffdc63}
+@media(max-width:385px){.rowB #simulateur,.rowB #btnAdd,#recBadge{font-size:9px;padding:7px 4px}}
