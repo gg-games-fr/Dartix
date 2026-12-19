@@ -16,11 +16,16 @@ function tabletHost(game, execute,dmd=false) {
     if(text!==last){last=text;revision++}
     return {...state,revision}
   }
-  let lastSent=0;
+  let lastSent=0,sentRevision=-1;
   function send(force=false){
     if(!remote?.open)return;
     const before=revision,state=snapshot();
-    if(force||before!==revision||Date.now()-lastSent>3500){remote.send(state);lastSent=Date.now()}
+    if(force||before!==revision||Date.now()-lastSent>3500){if(dmd&&(force||sentRevision!==revision)){
+      const custom=DartProfiles.get(state.player);
+      if(custom&&state.box[0])state.scenes=custom.pack[DartProfiles.event(state.box)];
+      sentRevision=revision;
+    }
+    remote.send(state);lastSent=Date.now()}
   }
   function stopVideo(){
     const old=call;call=null;old?.close();
@@ -59,7 +64,7 @@ function tabletHost(game, execute,dmd=false) {
       if(peer!==p)return;
       ready=true;
       if(url){status(remote?'Tablette connectée':'Service rétabli · scanne le QR code');return;}
-      url=new URL(dmd?'son.html':'tablette.html?v=23',location.href).href+'#'+id+'.'+key;
+      url=new URL(dmd?'son.html?v=24':'tablette.html?v=24',location.href).href+'#'+id+'.'+key;
       const qr=qrcode(0,'M');qr.addData(url);qr.make();
       $('#pairCode').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
       status('Scanne ce code avec la tablette sur le même Wi-Fi. Garde ce code privé.');

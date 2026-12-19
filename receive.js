@@ -19,9 +19,10 @@ if(host&&key){
  if(!Array.isArray(msg.box)||msg.box.length!==6)return;
  clearTimeout(timeout);timeout=setTimeout(retry,14000);
  label.textContent='● DMD connecté';
- if(first||msg.seq!==window.seq){
+ if(first||msg.seq!==window.seq||msg.library!==window.library){
+ window.library=msg.library;
  current=msg.box;start=performance.now();window.seq=msg.seq;
- if(!first)fx(...current);first=false;
+ loadProfile(msg,first);first=false;
  }
  });
  });

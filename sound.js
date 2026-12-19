@@ -10,7 +10,7 @@ sound.onclick=async()=>{
  }
  await ac.resume();enabled=!enabled;
  sound.textContent=enabled?'Couper le son':'Activer le son';
- if(enabled)fx(...current);else silence();
+ if(enabled)profileSound();else{silence();clipAudio?.pause()}
  }catch{sound.textContent='Réessayer le son'}
 };
 function silence(){if(bus)bus.gain.setTargetAtTime(0,ac.currentTime,.009)}
@@ -29,6 +29,7 @@ function fx(k,n,m){
  src.start(t,...(type==='noise'?[Math.random()*.7]:[]));src.stop(t+duration);
  }
  const notes=(ns,step=.105)=>ns.forEach((v,i)=>play(step*i,.48,v,v,.17,'triangle'));
+ if(k===9)return more(n,play,notes);
  if(k===5||k===6){
  for(const d of [0,.4,.85,1.3,1.7]){
  if(d)play(d-.29,.31,680,2350,.1,'sine',.21);
