@@ -45,7 +45,7 @@ d.innerHTML=`<style>
 document.body.append(d);
 const steps=[
 ['Prépare tes écrans','Mets le téléphone et les deux tablettes sur le même Wi-Fi avec Internet. Ouvre Dartix dans Chrome et autorise l’accès au réseau local si Chrome le demande.'],
-['Tablette des scores','Sur le téléphone, lance Caméra · Auto. Dans Menu, touche « Connecter une tablette ». Scanne le QR code avec la première tablette et ouvre le lien. Tu peux y corriger les scores.'],
+['Tablette des scores','Sur le téléphone, lance Détecter la cible. Dans Menu, touche « Connecter une tablette ». Scanne le QR code avec la première tablette et ouvre le lien. Tu peux y corriger les scores.'],
 ['Tablette DMD','Retourne dans Menu sur le téléphone. Touche « Connecter un DMD virtuel ». Scanne ce deuxième code avec l’autre tablette. Touche « Activer le son », puis « Plein écran ».'],
 ['À chacun son animation','Dans Studio, sélectionne ton pseudo et touche « Envoyer vers Dartix ». Sur le même téléphone et dans le même navigateur, utilise ce pseudo dans ta partie. Je change les effets à chaque tour !']];
 let i=0,voice=false;

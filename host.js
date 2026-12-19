@@ -64,7 +64,7 @@ function tabletHost(game, execute,dmd=false) {
       if(peer!==p)return;
       ready=true;
       if(url){status(remote?'Tablette connectée':'Service rétabli · scanne le QR code');return;}
-      url=new URL(dmd?'son.html?v=24':'tablette.html?v=24',location.href).href+'#'+id+'.'+key;
+      url=new URL(dmd?'son.html?v=25':'tablette.html?v=25',location.href).href+'#'+id+'.'+key;
       const qr=qrcode(0,'M');qr.addData(url);qr.make();
       $('#pairCode').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
       status('Scanne ce code avec la tablette sur le même Wi-Fi. Garde ce code privé.');

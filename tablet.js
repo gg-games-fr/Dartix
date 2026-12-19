@@ -51,6 +51,7 @@ function openPad(i){
   $('pad').showModal()
 }
 function draw(s){
+  window.ggWait?.(!!(host&&key&&!s));
   if(!s?.active||!game?.active||JSON.stringify(s.box)!==JSON.stringify(game.box))window.boxPreview(s?.box,!!s?.active);
 
   const prev=game;game=s;waiting=false;clearTimeout(timeout);
