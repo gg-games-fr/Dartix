@@ -1,5 +1,5 @@
 <!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="icon.svg"><title>Dartix V27 · DMD virtuel</title>
+<link rel="icon" href="icon.svg"><title>Dartix V27.1 · DMD virtuel</title>
 <style>@font-face{font-family:orb;src:url(orbitron-latin-900-normal.woff2)}
 *{box-sizing:border-box}body{margin:auto;max-width:780px;padding:22px 16px 40px;color:#eef8ff;background:radial-gradient(ellipse at 30% 0,#221347,transparent 58%),#060917;font:16px system-ui}
 header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}b{font:italic 1000 31px Arial;letter-spacing:-1px;background:linear-gradient(white,#44edff 45%,#6342af 50%,#ff7ac4 85%);background-clip:text;color:transparent;filter:drop-shadow(0 0 8px #5085ff80)}
@@ -29,7 +29,7 @@ nav{flex-wrap:wrap;gap:6px}nav button{font-size:12px;padding:7px}
 </style>
 <div id="film" hidden><canvas width="1920" height="1080"></canvas><button id="pass">Passer ›</button></div>
 <script src="coin.js?r=3"></script><script src="vendor/peer.js"></script><script src="sound.js?v=27"></script>
-<script src="flechettes.js"></script><script src="cinema.js"></script><div class="row"><small>128 × 64 · P4</small><button id="auto">Pause démo</button></div>
+<script src="flechettes.js?v=27.1"></script><script src="cinema.js"></script><div class="row"><small>128 × 64 · P4</small><button id="auto">Pause démo</button></div>
 <h2>TEST DES ANIMATIONS</h2><section></section>
 <script>
 const scenes=[['Accueil',0,0,0,0,1,0],['Joueur 1',1,0,0,301,1,0],['Triple 7',2,7,3,280,1,21],['Simple 20',2,20,1,281,1,20],['Double 16',2,16,2,249,1,52],['Triple 20',2,20,3,189,1,112],['Total',3,0,0,189,1,112],['Joueur 2',1,0,0,301,2,0],['Centre 25',2,25,1,276,2,25],['Bull 50',2,25,2,226,2,75],['Raté',2,0,0,226,2,75],['Bust',4,0,0,16,1,0],['180 !',6,20,3,121,1,180],['Victoire',5,0,0,0,1,0]];

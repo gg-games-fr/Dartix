@@ -762,7 +762,7 @@ if(!Object.hasOwn(factories,id))throw Error('Animation inconnue');
 stop();
 const {draw,sound,duration}=cache[id]??=factories[id]();
 canvas.dataset.animation=id;
-active=sound;sound.currentTime=0;sound.muted=muted; sound.volume=Number(document.querySelector("#level").value)/100;
+active=sound;sound.currentTime=0;sound.muted=muted; sound.volume=Number(document.querySelector("#level")?.value??55)/100;
 return new Promise(resolve=>{
 let start=performance.now(),raf,finished=false;
 function finish(ok){if(finished)return;finished=true;cancelAnimationFrame(raf);sound.pause();resolve(ok)}
