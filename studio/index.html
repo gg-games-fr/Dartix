@@ -25,15 +25,53 @@ nav{overflow:auto;padding:6px 0}nav button{flex:none}nav button.on{box-shadow:in
 #listen,#newPlayer{flex:none}
 summary{cursor:pointer;padding:14px 0;color:#7cefff}
 @media(min-width:741px){article:first-child{position:sticky;top:10px}}
+[hidden]{display:none!important}
+#tabs{margin:0 0 14px;gap:4px}#tabs button{padding:10px 1px;font-size:13px}
+#results{display:grid;max-height:274px;overflow:auto;gap:6px;margin:10px 0}
+#results.gif{grid-template-columns:repeat(3,1fr)}
+#results div{display:flex;position:relative}
+#results button{overflow-wrap:anywhere;flex:1;font-size:13px;text-align:left}
+#results button+button{flex:none;color:#ffd15a;font-size:19px;width:42px}
+#results.gif button:first-child{text-align:center;padding:6px 1px 9px}
+#results.gif button+button{position:absolute;top:0;right:0;width:31px;min-height:32px;padding:1px;background:#09081dbf}
+#results img{height:65px;width:100%;object-fit:contain;display:block;margin-bottom:6px}
+#editor{padding:10px;background:#191934;border-radius:12px}
+#editor label{margin:5px 0}#editor h3{margin:4px 0;overflow-wrap:anywhere}
+#loopGif{width:auto;vertical-align:middle;min-height:auto}
+#mini{max-width:256px;margin:auto}#notice,#assigned{color:#65f9d9;display:block;font-size:13px;margin:8px 0;overflow-wrap:anywhere}#applyMedia{width:100%;margin-top:8px}
+#credit{color:#84d7ff}#favs{flex:none}#find{font-size:16px}
 </style>
-<header><div><b>DARTIX</b> <em>STUDIO</em></div><button class=primary id=save>Sauvegarder</button></header><div class=row style="margin-bottom:10px"><button id=sendPack>Envoyer vers Dartix</button><a href="../?v=26" style="color:cyan;text-align:center">Ouvrir Dartix ↗</a></div><div role=status id=sent style="color:#76ffe1;margin-bottom:8px"></div>
+<header><div><b>DARTIX</b> <em>STUDIO V3</em></div><button class=primary id=save>Sauvegarder</button></header><div class=row style="margin-bottom:10px"><button id=sendPack>Envoyer vers Dartix</button><a href="../?v=27" style="color:cyan;text-align:center">Ouvrir Dartix ↗</a></div><div role=status id=sent style="color:#76ffe1;margin-bottom:8px"></div>
 <div class=row style="margin-bottom:12px"><select id=player aria-label=Joueur></select><button id=newPlayer>＋ Joueur</button><select id=event aria-label=Événement></select></div><main><article>
 <div class=row><h2>APERÇU DMD</h2><small style="text-align:right">128 × 64 px</small><div id=led title="Bandeau LED"></div></div>
 <figure><canvas id=screen width=128 height=64></canvas></figure>
 <div class=row><button class=primary id=play>▶ Lire</button><button id=audio>Activer le son</button><input id=level type=range value=50 aria-label=Volume></div>
 <input type=range id=seek min=0 max=1000 value=0 aria-label="Position de lecture">
 </article><article>
-<div class=row><button id=classic>Classiques</button><button id=funny class=on>Humour</button></div><small>Touche une vignette pour appliquer l’animation et son bruitage.</small><div id=models></div><button id=funPack style="width:100%">＋ Créer un profil 100 % humour</button>
+<div class=row id=tabs><button class=on data-k=anim>Animations</button><button data-k=gif>GIF</button><button data-k=video>Vidéos</button><button data-k=audio>Bruitages</button></div>
+<style>#tabs{display:grid;grid-template-columns:1.35fr .6fr 1fr 1.25fr}#tabs button{min-width:0;font-size:clamp(10px,3vw,13px)}#videos a{display:block;color:#81faff;text-align:center;padding:10px}#videos img{display:block;width:100%;border-radius:10px;border:1px solid #884884}#videos button{width:100%;color:#ffda92;border-color:#ff9754}</style>
+<div id=videos hidden><strong>Triple</strong> · 4,2 s · avec son
+<a href="triple.html" target="_blank" rel="noopener"><img src="triple.jpg" alt="Triple">▶ Voir en HD</a>
+<button id=tripleFilmBtn>Attribuer à la scène</button>
+<small>Choisis le joueur et l’événement en haut de la page avant d’attribuer la vidéo.</small></div>
+<div id=lib hidden>
+<div class=row><input type=search aria-label=Recherche id=find maxlength=50><button id=favs>★ Favoris</button></div>
+<div class=row style="margin-top:6px"><button id=online>⌕ Internet</button><label class=file><span id=uploadLabel>Importer</span><input type=file hidden id=localFile></label></div>
+<small>Entrée ou Internet lance la recherche sur Wikimedia Commons (CC0 et domaine public). Les autres catalogues s’ouvrent dans un nouvel onglet.</small>
+<div id=webLinks></div>
+<details><summary>Importer depuis Internet</summary><small>Ouvre un catalogue, télécharge un fichier dont tu peux utiliser le contenu, puis touche « Importer ». Tu peux aussi coller un lien direct si le site autorise le téléchargement dans Studio. Maximum 8 Mo.</small>
+<div class=row><input aria-label="Lien direct" type=url placeholder="https://…" id=mediaURL><button id=getURL>Charger</button></div></details>
+<style>#webLinks{display:flex;flex-wrap:wrap;gap:6px;margin:9px 0}#webLinks a{font:600 14px system-ui;color:#84faff;background:#112442;padding:10px;border:1px solid #347193;border-radius:9px;text-decoration:none}#lib summary{cursor:pointer;color:#ffd47c;padding:6px 0}#moreWeb{width:100%;margin:6px 0}#find,#mediaURL{min-width:0}</style>
+<div id=notice role=status></div><div id=results></div><button hidden id=moreWeb>Plus de résultats</button>
+<section id=editor hidden><h3 id=chosen></h3><a id=credit target=_blank rel=noopener></a>
+<div id=gifEdit><canvas id=mini width=128 height=64></canvas>
+<label>Zoom<input id=zoomGif type=range min=40 max=220 value=50></label>
+<div class=row><label>Horizontal<input id=leftGif type=range value=50></label><label>Vertical<input id=topGif type=range value=50></label></div>
+<div class=row><select id=speedGif aria-label=Vitesse><option value=".5">× 0,5</option><option selected value="1">× 1</option><option value="1.5">× 1,5</option><option value="2">× 2</option></select><label><input id=loopGif type=checkbox checked> Boucle</label><button id=again>Rejouer</button></div></div>
+<div id=soundEdit><small id=secs></small><label>Début<input id=begin type=range min=0 step=".01"></label><label>Durée<input id=length type=range min=".01" step=".01"></label><label>Volume<input id=gain type=range></label><button id=tryAudio>▶ Écouter l’extrait</button></div>
+<button id=applyMedia class=primary>Attribuer à la scène</button></section></div>
+<small id=assigned></small><button id=dropGif hidden>Retirer le GIF</button>
+<div id=base><div class=row><button id=classic>Classiques</button><button id=funny class=on>Humour</button></div><small>Touche une vignette pour appliquer l’animation et son bruitage.</small><div id=models></div><button id=funPack style="width:100%">＋ Créer un profil 100 % humour</button></div>
 
 <label for=tone>Bruitage au début de la scène</label><div class=row><select id=tone><option>Feux d’artifice</option><option>Flammes</option><option>Impact</option><option>Bull</option><option>Victoire</option><option>Silence</option><option>Son importé</option></select><button id=listen>▶ Écouter</button></div>
 <label for=txt>Texte affiché</label><div class=row><input maxlength=24 id=txt><input type=color id=ink aria-label="Couleur du texte"></div>
@@ -48,7 +86,7 @@ summary{cursor:pointer;padding:14px 0;color:#7cefff}
 </details></article></main>
 <footer><button id=exporter>Exporter le pack</button><label class=file>Ouvrir un pack<input hidden type=file id=load accept=".json"></label><button id=restore>Recharger la sauvegarde</button></footer>
 <p role=status id=msg>Projet local · Sauvegarde sur cet appareil</p>
-<script src="../humour.js?v=26"></script><script src="../profiles.js"></script><script>
+<script src="../humour.js?v=27"></script><script src="../profiles.js"></script><script>
 const $=id=>document.getElementById(id),c=$('screen'),ctx=c.getContext('2d'),D=document.createElement('canvas'),pen=D.getContext('2d');
 D.width=128;D.height=64;
 const names=['180','Triple 20','Triple','Double','Simple','Centre 25','Bull 50','Raté','Bust','Victoire','Nouveau joueur','Total'];
@@ -60,7 +98,7 @@ function message(x){$('msg').textContent=x}
 function stop(){playing=false;$('play').textContent='▶ Lire';silence();custom?.pause()}
 function image(src){const id=++stamp;pen.clearRect(0,0,128,64);if(!src)return;const im=new Image;im.onload=()=>{if(stamp===id){let r=Math.min(128/im.width,64/im.height);pen.drawImage(im,(128-im.width*r)/2,(64-im.height*r)/2,im.width*r,im.height*r)}};im.src=src}
 function show(i){
- index=i;f=list()[i];historyList=[];image(f.pic);
+ index=i;f=list()[i];window.mediaInfo?.();historyList=[];image(f.pic);
  for(const k of ['txt','ink','light','duration'])$(k).value=f[k];
  for(const k of ['tone','effect'])$(k).selectedIndex=f[k];
  $('timeline').replaceChildren(...list().map((s,j)=>{let b=document.createElement('button');b.textContent=(j+1)+' · '+s.duration+' s';b.className=i===j?'on':'';b.onclick=()=>{stop();show(j);t=offset()};return b}));
@@ -73,7 +111,7 @@ $('seek').oninput=()=>{stop();seek(total()*$('seek').value/1000)};
 $('play').onclick=()=>{if(playing){stop();$('play').textContent='▶ Reprendre';return}const resume=$('play').textContent.includes('Reprendre');stop();if(!resume){show(0);t=0}playing=true;start=performance.now()-t*1000;trigger();$('play').textContent='Ⅱ Pause'};
 $('event').onchange=()=>{stop();eventNo=$('event').selectedIndex;show(0);t=0};
 for(let k of ['ink','light','txt'])$(k).oninput=()=>{stop();f[k]=$(k).value};
-for(let k of ['effect','duration','tone'])$(k).onchange=()=>{stop();f[k]=k==='duration'?Math.max(.2,Math.min(15,+$(k).value||1)):$(k).selectedIndex;show(index);t=offset()};
+for(let k of ['effect','duration','tone'])$(k).onchange=()=>{stop();if(k==='effect')delete f.gif;f[k]=k==='duration'?Math.max(.2,Math.min(15,+$(k).value||1)):$(k).selectedIndex;show(index);t=offset()};
 for(let k of ['add','copy'])$(k).onclick=()=>{stop();list().splice(index+1,0,k==='add'?scene(eventNo):{...f});show(index+1);t=offset()};
 $('remove').onclick=()=>{stop();if(list().length===1)return message('Garde au moins une scène.');list().splice(index,1);show(Math.max(0,index-1));t=offset()};
 function draw(e){let r=c.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*128/r.width),y=Math.floor((e.clientY-r.top)*64/r.height);
@@ -92,7 +130,7 @@ function render(){
 function db(){return new Promise((ok,no)=>{let r=indexedDB.open('DartixStudio',1);r.onupgradeneeded=()=>r.result.createObjectStore('packs');r.onsuccess=()=>ok(r.result);r.onerror=no})}
 $('save').onclick=async()=>{try{let d=await db(),tr=d.transaction('packs','readwrite');tr.oncomplete=()=>message('Pack sauvegardé sur cet appareil');tr.onabort=()=>message('Sauvegarde impossible. Exporte le pack.');tr.objectStore('packs').put(project(),'v2')}catch{message('Stockage indisponible. Exporte le pack.')}};
 function openPack(p,check=false){
- if(!Array.isArray(p)||p.length!==names.length||!p.every(l=>Array.isArray(l)&&l.length&&l.every(s=>typeof s.txt==='string'&&typeof s.duration==='number'&&s.duration>=.2&&s.duration<=15&&[s.ink,s.light].every(x=>/^#[0-9a-f]{6}$/i.test(x))&&Number.isInteger(s.effect)&&s.effect>=0&&s.effect<=20&&Number.isInteger(s.tone)&&s.tone>=0&&s.tone<=26&&(!s.pic||/^data:image\/(png|jpeg|webp);base64,/.test(s.pic))&&(!s.clip||/^data:audio\/[\w.+-]+;base64,/.test(s.clip)))))throw Error();
+ if(!Array.isArray(p)||p.length!==names.length||!p.every(l=>Array.isArray(l)&&l.length&&l.every(s=>typeof s.txt==='string'&&typeof s.duration==='number'&&s.duration>=.2&&s.duration<=15&&[s.ink,s.light].every(x=>/^#[0-9a-f]{6}$/i.test(x))&&Number.isInteger(s.effect)&&s.effect>=0&&s.effect<=20&&validGif(s.gif)&&Number.isInteger(s.tone)&&s.tone>=0&&s.tone<=26&&(!s.pic||/^data:image\/(png|jpeg|webp);base64,/.test(s.pic))&&(!s.clip||/^data:audio\/[\w.+-]+;base64,/.test(s.clip)))))throw Error();
  if(check)return;stop();profiles[owner].pack=pack=p;show(0);t=0;message('Pack ouvert')
 }
 $('restore').onclick=async()=>{try{const r=(await db()).transaction('packs').objectStore('packs').get('v2');r.onsuccess=async()=>{if(r.result)return restore(r.result);const old=(await db()).transaction('packs').objectStore('packs').get('v1');old.onsuccess=()=>old.result?openPack(old.result):message('Aucune sauvegarde locale')}}catch{message('Stockage indisponible')}};
@@ -204,7 +242,7 @@ models.forEach((name,i)=>{
  b.onclick=()=>{
  if(i>=8)f.txt=gags[i-8][1];
  else if(gags.some(g=>g[1]===f.txt))f.txt=names[eventNo].toUpperCase();
- f.effect=5+i;f.tone=recommended[i];show(index);preview()};$('models').append(b)
+ delete f.gif;f.effect=5+i;f.tone=recommended[i];show(index);preview()};$('models').append(b)
 });
 $('listen').onclick=async()=>{if(!enabled)await sound.onclick();else trigger()};
 function tab(fun){
@@ -238,4 +276,11 @@ $('sendPack').onclick=async()=>{
  finally{$('sendPack').disabled=false}
 };
 selectPlayer(0);render();db().then(d=>{const r=d.transaction('packs').objectStore('packs').get('v2');r.onsuccess=()=>{if(r.result)restore(r.result);d.close()}}).catch(()=>message('Sauvegarde locale indisponible'));setInterval(()=>{if(!document.hidden)render()},50)
+</script><script src="gifs.js"></script><script src="library.js"></script><script src="triple.js"></script><script>
+if(location.hash==='#videos'){document.querySelector('[data-k=video]').click();$('tabs').scrollIntoView()}
+$('tripleFilmBtn').onclick=()=>{
+ stop();
+ Object.assign(f,{gif:structuredClone(tripleFilm.gif),clip:tripleFilm.clip,txt:'',pic:'',duration:4.2,effect:4,tone:6,gifName:'Triple',soundName:'Triple',gifPage:'',soundPage:''});
+ show(index);preview();message('Triple appliqué · '+names[eventNo])
+};
 </script></html>

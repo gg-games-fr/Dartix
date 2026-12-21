@@ -7,7 +7,7 @@ if(host&&key){
  const peer=new Peer(crypto.randomUUID(),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
  let done=false,timeout=setTimeout(retry,15000),first=true;
  function retry(){
- if(done)return;done=true;clearTimeout(timeout);peer.destroy();
+ if(done)return;done=true;cinema.stop();clearTimeout(timeout);peer.destroy();
  label.textContent='Reconnexion · vérifie le réseau local';setTimeout(join,3000)
  }
  peer.on('error',retry);
@@ -22,8 +22,9 @@ if(host&&key){
  window.ggWait?.(false);label.textContent='● DMD connecté';
  if(first||msg.seq!==window.seq||msg.library!==window.library){
  window.library=msg.library;
- current=msg.box;start=performance.now();window.seq=msg.seq;
- loadProfile(msg,first);first=false;
+ const initial=first, fresh=!initial&&window.seq!==msg.seq;
+ window.seq=msg.seq;first=false;
+ cinema.receive(msg,initial,fresh);
  }
  });
  });

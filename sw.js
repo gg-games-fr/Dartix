@@ -1,6 +1,6 @@
 // Dartix – service worker (hors-ligne). Change CACHE à chaque mise à jour du site.
-const CACHE = 'dartix-v26';
-const FILES = ['humour.js?v=26','coin.js?r=3','gg.svg?r=2','profiles.js','guide.js?v=26','studio/','studio/index.html','player.js?v=26','virtual.js?v=26','son.html','son.html?v=26','receive.js?v=26','sound.js?v=26','arcade.css?v=26','network.js?v=26','journal.html','tablette.html','tablette.html?v=26','tablet.js?v=26','vendor/peer.js','vendor/qr.js','host.js?v=26','./','index.html','manifest.webmanifest','splash.jpg','icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','favicon-32.png',
+const CACHE = 'dartix-v27-cinema';
+const FILES = ['cinema.js','flechettes.js','studio/triple.jpg','studio/triple.js','studio/triple.html','studio/gifs.js','studio/library.js','humour.js?v=27','coin.js?r=3','gg.svg?r=2','profiles.js','guide.js?v=27','studio/','studio/index.html','player.js?v=27','virtual.js?v=27','son.html','son.html?v=27','receive.js?v=27','sound.js?v=27','arcade.css?v=27','network.js?v=27','journal.html','tablette.html','tablette.html?v=27','tablet.js?v=27','vendor/peer.js','vendor/qr.js','host.js?v=27','./','index.html','manifest.webmanifest','splash.jpg','icon.svg','icon-192.png','icon-512.png','apple-touch-icon.png','favicon-32.png',
  'orbitron-latin-500-normal.woff2','orbitron-latin-700-normal.woff2','orbitron-latin-900-normal.woff2','press-start-2p-latin-400-normal.woff2'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(k => Promise.all(k.filter(x => /^dartix-v[0-9]+$/.test(x) && x !== CACHE).map(x => caches.delete(x)))).then(() => self.clients.claim())); });

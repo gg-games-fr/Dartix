@@ -95,6 +95,11 @@ function art(g,id,a,color){
 }
 
 
+const sheetCache=new WeakMap();
+function validGif(v){
+ return !v||(typeof v.src==='string'&&v.src.startsWith('data:image/jpeg;base64,')&&v.src.length<3000000&&
+ Array.isArray(v.times)&&v.times.length>0&&v.times.length<=90&&v.times.every((n,i)=>Number.isFinite(n)&&n>(v.times[i-1]||0)&&n<=7100)&&[.5,1,1.5,2].includes(v.speed))
+}
 function paintScene(ctx,D,f,a,person){
  ctx.fillStyle='#05041a';ctx.fillRect(0,0,128,64);
  if(f.effect===0)for(let j=0;j<7;j++){
@@ -103,6 +108,14 @@ function paintScene(ctx,D,f,a,person){
  if(f.effect===1)for(let x=0;x<128;x++){let h=19+9*Math.sin(x*.27+8*a)+7*Math.cos(x*.7-12*a)+4*Math.sin(x*5+a*17);['#d42d59','#ff600e','#ffde45'].forEach((col,i)=>{ctx.fillStyle=col;ctx.fillRect(x,64-Math.floor(h*(1-i*.36)),1,45)})}
  if(f.effect===2)for(let j=0;j<5;j++){ctx.strokeStyle=f.light;ctx.beginPath();ctx.arc(64,32,(j*15+a*32+4)%75,0,7);ctx.stroke()}
  if(f.effect>=5)art(ctx,f.effect-5,a,f.light);
+ if(f.gif&&validGif(f.gif)){
+  const v=f.gif;
+  let im=sheetCache.get(v);if(!im){im=new Image();im.src=v.src;sheetCache.set(v,im)}
+  const len=v.times.at(-1),elapsed=a*1000*v.speed;
+  let i=v.times.findIndex(end=>end>(v.loop?elapsed%len:elapsed));
+  if(i<0)i=v.times.length-1;
+  if(im.complete&&im.naturalWidth===128)ctx.drawImage(im,0,i*64,128,64,0,0,128,64)
+ }
  ctx.drawImage(D,0,0);ctx.font=Math.min(40,Math.max(9,Math.floor(150/(f.txt.length||1))))+'px orb, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
  let x=f.effect===3?190-252*a/f.duration:64;let max=117;if(f.effect>=5){x=88;max=72;ctx.font=Math.min(28,Math.max(9,Math.floor(100/(f.txt.length||1))))+'px orb,sans-serif';ctx.fillStyle=f.light;ctx.fillRect(54,52,68,1);ctx.save();ctx.font='9px orb';ctx.fillText(person.toUpperCase(),88,12,70);ctx.restore()}ctx.lineWidth=4;ctx.strokeStyle='#080720';ctx.strokeText(f.txt,x,33,max);ctx.fillStyle=f.ink;ctx.fillText(f.txt,x,33,max);
 
