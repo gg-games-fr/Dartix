@@ -45,4 +45,78 @@ input.onchange=async()=>{
  }catch{info.textContent='Lecture impossible ou fichier trop volumineux. Choisis un journal JSON exporté par Dartix.'}
  finally{input.disabled=false}
 };
+</script><style>#themeBtn{display:inline-flex;align-items:center;justify-content:center;gap:7px;flex:none;width:auto;height:36px;min-width:34px;padding:5px 8px;border:1px solid #699bbe;border-radius:9px;color:#b8f5ff;background:#121733;cursor:pointer;font:700 13px system-ui}
+#themePick{position:fixed;inset:0;margin:auto;padding:20px;width:min(330px,90vw);height:fit-content;border-radius:18px;border:1px solid #947bb4;background:#111022;color:white;box-shadow:0 12px 54px #000b;font:700 19px system-ui}
+#themePick:not([open]){display:none!important}
+#themePick::backdrop{background:#010309ba;backdrop-filter:blur(4px)}
+#themePick form div{display:flex;align-items:center;justify-content:space-between}
+#themePick button{width:100%;margin-top:14px;padding:16px;text-align:left;border:1px solid #4eefff;border-radius:10px;font:700 16px system-ui;text-transform:none;color:#b8feff;background:linear-gradient(115deg,#10264c,#391750);text-shadow:none;box-shadow:none;cursor:pointer}
+#themePick button[value=gold]{color:#ffdc94;border-color:#c49c64;background:repeating-linear-gradient(130deg,#232221 0 2px,#1c1b19 2px 5px)}
+#themePick div button{width:36px;height:36px;padding:0;text-align:center;margin:0;font-size:23px;background:none;border-color:#777;color:white}
+#themePick button[aria-pressed=true]:after{content:'✓';float:right}
+@media(max-width:760px){#themeBtn span{display:none}#themeBtn{padding:4px}.top{gap:4px;padding-inline:7px}.top .steps{gap:3px}.top .steps li{padding-inline:4px}.top #btnVoice{padding-inline:6px}}
+@media(max-width:380px){.top .logo{font-size:14px}.top .steps li{font-size:8px}.top .steps{gap:2px}.top{gap:2px}.receiver header #status{font-size:9px;padding:2px}.receiver header button{padding-inline:3px}}
+html.gold{--foil:linear-gradient(#fff0bb 2%,#ba8745 21%,#ffe4a3 47%,#bd904f 53%,#eac88a 83%,#93622d);--weave:repeating-linear-gradient(132deg,#ffffff06 0 2px,#0002 2px 5px),linear-gradient(#252525,#161616);--edgeGold:#ad8c59}
+html.gold body{--panel:#191919;--panel2:#242424;--bg:#0e0e0f;--cy:#efce8c;--pu:#c49e69;--mg:#eda96f;--gr:#ffdc88;--rd:#ff9182;--yl:#ffe2a0;--text:#fff3dc;--line:#725e40;--muted:#c7bca9;--gold:#ffdf9c;--cyan:#f7d99a;color:#f4e8d2;background:radial-gradient(ellipse at 50% 30%,#91734317,transparent 65%),linear-gradient(#ebc1770a 1px,transparent 1px) center/48px 48px,linear-gradient(90deg,#ebc1770a 1px,transparent 1px) center/48px 48px,#0d0e0f;accent-color:#e4ba70}
+.gold body header,.gold #themePick{background:var(--weave);border-color:#b99561;box-shadow:0 2px 0 #070707,0 3px 0 #87704e}
+.gold body :is(.logo,.hero .big,header strong,header b,.prem,.receiver article b,.receiver article strong,#throws b,.slot b){background:var(--foil)!important;background-clip:text!important;-webkit-text-fill-color:transparent;color:transparent!important;-webkit-text-stroke:.015em #f3d9a1;filter:drop-shadow(0 .035em 0 #61462a) drop-shadow(0 2px 3px #000a);text-shadow:none!important}
+.gold body :is(.logo,header strong):before,.gold body :is(.logo,header strong):after{background:#e5c181;box-shadow:.17em -.2em #967342,.17em .2em #967342}
+.gold body :is(.panel,.sheet,dialog,article,.slot,.pcard,figure,.banner,#matrice,.lan){--pc:#ebca8b!important;--c:#e4bd7a!important;--rail:#c3a064!important;--rim:#ecc887!important;background:var(--weave)!important;color:#fbe2b4!important;border:1px solid var(--edgeGold)!important;box-shadow:inset 0 0 0 3px #0e0e0e,inset 0 0 0 4px #d4ae6a38,0 5px 10px #0006!important}
+.gold body :is(button,.btn,.tile,.iconbtn,.file,#themeBtn,.steps li,input:not([type=range],[type=checkbox]),select,#camTag,#status):not(#themePick *,#intro *,#splash *,#film *){background:linear-gradient(#383735,#1a1a1b 65%,#21201f)!important;color:#f5dcac!important;border-color:#a88a5b!important;box-shadow:inset 0 0 0 2px #121212,0 2px 4px #0006!important;text-shadow:0 1px #000!important}
+.gold body :is(button.on,.steps li.on,#btnCam,#btnNext,#next,.primary,.active:is(button),button[aria-pressed=true],#btnDetect):not(#themePick *){background:linear-gradient(#ffebbb,#d9af66 58%,#b48a4a)!important;border-color:#ffdf9c!important;color:#22180e!important;text-shadow:none!important}
+.gold body :is(#add,#btnAdd,.slot.miss){background:linear-gradient(#713922,#421e14)!important;color:#ffe0ad!important}
+.gold body :is(h1,h2,h3,label,.hero .sub,.hero .tag,.pname,.av,.muted,small,.meta,.banner *,#msg,.slot span,summary,em,a,.prow .av,#notice){color:#eacf9e!important;text-shadow:none!important;filter:none;border-color:#95764c}
+.gold body :is(.pcard.cur,article.active){border-color:#ffdf99!important;box-shadow:inset 0 0 0 3px #151310,inset 0 0 0 4px #d7ad64,0 0 14px #fbb64438!important}
+.gold body :is(#stageWrap,#live){border:3px double #cda86d!important;box-shadow:0 0 0 3px #121212,0 0 0 4px #705635!important}
+.gold .receiver main{background:transparent;border-color:#6b5738}
+.gold .receiver main:before{filter:grayscale(1) sepia(1)}
+.gold .receiver aside article{background:linear-gradient(transparent 28%,#807256 28.5%,#141414 29%,#101010 75%,#695a40 75.5%,transparent 76%),var(--weave)!important}
+.gold .receiver article small{background:transparent;border:none}
+.gold .receiver article strong{font-size:5.4vmin}
+.gold .receiver article.active strong:before,.gold .pcard.cur .pname:before{color:#ffe09a;-webkit-text-fill-color:#ffe09a;text-shadow:none}
+.gold .receiver #throws button{background:var(--weave)!important}
+.gold .receiver #throws button:last-child{border-color:#ffda90!important}
+.gold .receiver #status.connected{color:#ffdf9a!important;background:#181815!important}
+.gold .receiver #status.connected:first-letter{color:#40e58b}
+.gold body option{background:#171717;color:#f5ddaa}
+.gold body #coach strong,.gold body>strong:first-child,.gold body #linked{color:#ffdc94!important}
+.gold body #themeBtn svg{display:block;flex:none}
+.gold body #themeBtn:focus-visible,#themePick button:focus-visible{outline:2px solid white;outline-offset:2px}
+.gold body input[type=range],.gold body input[type=checkbox]{accent-color:#e4bd7a!important}
+.gold body .banner .m{background:none!important;-webkit-text-fill-color:#ffdc91!important}
+.gold body .banner.cl .m{ -webkit-text-fill-color:#ffa472!important}
+.gold .receiver #throws button:nth-child(n){background:var(--weave)!important}
+.gold .receiver footer #add{background:linear-gradient(#84481c,#452411)!important}
+.gold .receiver footer #next{background:linear-gradient(#3a3937,#171717)!important;color:#ffdd9b!important}
+.gold .receiver article:before,.gold .pcard:before{border-color:#d6b27a;mask:linear-gradient(90deg,black 10px,transparent 11px,transparent calc(100% - 11px),black calc(100% - 10px)) intersect,linear-gradient(black 10px,transparent 11px,transparent calc(100% - 11px),black calc(100% - 10px));border-radius:3px}
+@media(orientation:landscape){
+ .gold .receiver header strong{font-size:5.8vmin;padding-inline:.1em}
+ .gold .receiver header{border-bottom:2px solid #816c4a}
+ .gold .receiver aside article:only-child strong{font-size:clamp(20px,5vw,9vmin);line-height:1.24;letter-spacing:-.03em}
+ .gold .receiver aside article:only-child{grid-template-rows:29% 46% 25%;align-items:center}
+ .gold .receiver aside article:only-child small{font-size:2.45vmin;text-transform:uppercase}
+ .gold .receiver aside article:only-child b{font-size:min(10.3vw,15vh)}
+ .gold .receiver main{background:radial-gradient(ellipse at center,#25232088,transparent 80%)}
+ .gold .receiver #live{border:6px double #a0875e!important}
+}
+@media(max-width:440px){header.top{gap:3px;padding-inline:5px}header.top .steps li{padding-inline:4px}header.top .steps{gap:2px}}
+</style><script>(()=>{
+ const root=document.documentElement,key='dartix-theme',btn=document.createElement('button'),picker=document.createElement('dialog');
+ btn.id='themeBtn';btn.type='button';btn.setAttribute('aria-haspopup','dialog');
+ btn.innerHTML='<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M12 2a10 10 0 1 0 0 20c4 0-2-7 4-7h2c7 0 4-13-6-13Z"/><circle cx="7" cy="10" r="1"/><circle cx="12" cy="6.8" r="1"/><circle cx="17" cy="9" r="1"/></svg><span>Thème</span>';
+ picker.id='themePick';picker.setAttribute('aria-label','Choisir le thème');
+ picker.innerHTML='<form method="dialog"><div>Thème<button aria-label="Fermer" value="">×</button></div><button value="arcade">Arcade</button><button value="gold">Carbone &amp; Or</button></form>';
+ function apply(value){
+  const gold=value==='gold';root.classList.toggle('gold',gold);
+  btn.title='Thème · '+(gold?'Carbone & Or':'Arcade');btn.setAttribute('aria-label',btn.title);
+  for(const b of picker.querySelectorAll('button[value]:not([value=""])'))b.setAttribute('aria-pressed',String(b.value===(gold?'gold':'arcade')))
+ }
+ const host=document.querySelector('header');
+ if(host)host.insertBefore(btn,host.querySelector('button'));else document.querySelector('h1').before(btn);
+ document.body.append(picker);
+ btn.onclick=()=>{picker.returnValue='';picker.showModal()};
+ picker.onclose=()=>{if(picker.returnValue){apply(picker.returnValue);try{localStorage.setItem(key,picker.returnValue)}catch{}}};
+ addEventListener('storage',e=>{if(e.key===key)apply(e.newValue)});
+ try{apply(localStorage.getItem(key))}catch{apply('arcade')}
+})();
 </script></body></html>

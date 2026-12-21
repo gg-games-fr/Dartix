@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="manifest" href="manifest.webmanifest">
-<title>Dartix V27.1 · Fléchettes</title>
+<title>Dartix V28 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -55,7 +55,7 @@ button:disabled{opacity:.45}
 <div class="frame"><img src="splash.jpg" alt="Dartix, comptage automatique, édition arcade. Toucher pour commencer."><div class="pulse"></div></div>
 </div>
 
-<header class="top">
+<link rel="stylesheet" href="theme.css?v=28"><script defer src="theme.js?v=28"></script><header class="top">
 <style>
 .top{display:flex;align-items:center;gap:10px;padding:8px 14px;border-bottom:1px solid rgba(178,77,255,.35);position:sticky;top:0;background:rgba(7,3,26,.88);backdrop-filter:blur(10px);z-index:5}
 .logo{font:900 20px var(--f1);letter-spacing:.06em;background:linear-gradient(180deg,#a8f7ff 0%,#c79bff 60%,#ff8be6 100%);-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 8px rgba(178,77,255,.75))}
@@ -162,7 +162,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
       <div class="row"><button id="guideLink" class="btn">Guide écrans</button><a class="btn" href="studio/" target="_blank" rel="noopener">Studio ↗</a></div><small id="linked" style="overflow-wrap:anywhere"></small>
-      <p class="muted">V27.1 · Cible vide, téléphone vertical, 20 en haut. Touche un score pour le corriger.</p>
+      <p class="muted">V28 · Cible vide, téléphone vertical, 20 en haut. Touche un score pour le corriger.</p>
       <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Ajouter les photos avant/après au journal local</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
