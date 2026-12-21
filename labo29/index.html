@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 
-<title>Dartix Labo V29 · Fléchettes</title>
+<title>Dartix Labo V29.1 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -162,7 +162,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
       <div class="row"><button id="guideLink" class="btn">Guide écrans</button><a class="btn" href="studio/" target="_blank" rel="noopener">Studio ↗</a></div><small id="linked" style="overflow-wrap:anywhere"></small>
-      <p class="muted"><span id="tfState">Labo V29 · IA en préparation</span></p>
+      <p class="muted"><span id="tfState">Labo V29.1 · IA en préparation</span></p>
       <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Journal avec photos avant/après</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
@@ -323,7 +323,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <button class="btn green" id="labExport">Exporter mes corrections</button>
       <p class="muted">Fichier JSON sans photo ni nom de joueur. Aucune transmission automatique.</p>
       <button class="btn" id="forget">Effacer les exemples</button>
-      <p class="muted">Labo V29 · Comparatif dans Stats. Le modèle reste fixe, les corrections alimentent l’apprentissage local.</p>
+      <p class="muted">Labo V29.1 · Comparatif dans Stats. Le modèle reste fixe, les corrections alimentent l’apprentissage local.</p>
     </div>
     <div class="set">
       <h3>Détection</h3>
@@ -1332,13 +1332,13 @@ labStatus();
 let compare,worker,ready=false,serial29=0;
 function resetTF(){compare={requests:0,unavailable:0,auto:0,corrected:0,sent:0,ms:0}}
 resetTF();
-function tfText(){return 'Labo V29 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
-function fallback29(){ready=false;$('#tfState').textContent='Labo V29 · V28 seule'}
+function tfText(){return 'Labo V29.1 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
+function fallback29(){ready=false;$('#tfState').textContent='Labo V29.1 · V28 seule'}
 try{
  worker=new Worker(new URL('labo29/worker.js',document.baseURI));
  worker.onerror=fallback29;
  worker.onmessage=({data})=>{
-  if(data.ready){ready=true;$('#tfState').textContent='Labo V29 · IA prête';return}
+  if(data.ready){ready=true;$('#tfState').textContent='Labo V29.1 · IA prête';return}
   if(det.pending?.job===data.id)det.pending.ai=data
  }
 }catch{fallback29()}
@@ -1415,9 +1415,16 @@ function switchPlayer(removalPending,noUndo){
   det.review=false;det.pending=null;det.had=false;
   recConfirm();rec.review=null;captures.clear();reviewShot=null;
   if(!noUndo)pushUndo();nextTurn(g);
-  det.clearSince=0;det.awaiting=removalPending?'clear':'dart';det.switched=removalPending;
+  if(!removalPending||det.awaiting!=='clear')det.clearSince=0;
+  det.awaiting=removalPending?'clear':'dart';det.switched=removalPending;
+  if(!removalPending)announceReady();
+  render();
+}
+function announceReady(){
   const p=g.players[g.cur];
-  emit('turn',{player:p.name,remaining:p.remaining});if(!removalPending)say(`${p.name}, à toi`);render();
+  det.probe=null;det.probeAt=-Infinity;det.probeFrame=null;det.skip=false;
+  det.had=false;det.pending=null;det.mode='idle';det.movingSince=0;
+  emit('turn',{player:p.name,remaining:p.remaining});say(p.name+', à toi');
 }
 // Comparer à la cible vide, indépendamment de la dernière fléchette.
 // Une variation globale de luminosité et un décalage de 2 px sont tolérés.
@@ -1453,12 +1460,18 @@ function onNext(){
     if(video.readyState<2)return;
     grab(P.cur);stabilize(true);onClearDetected();return;
   }
+  if(src.type==='camera'&&video.readyState<2)return;
   const pending=g.onBoard>0&&src.type==='camera';
   recConfirm();
   pushUndo();
   if(!g.turnEnded&&g.turnDarts.length){g.turnEnded=true;say(`Total ${turnTotal(g)}`);emit('turnEnd',{player:g.players[g.cur].name,total:turnTotal(g),remaining:g.players[g.cur].remaining});}
   if(src.type==='camera'){grab(P.cur);stabilize();}
+  // Vérifier immédiatement la nouvelle image sans perdre la durée déjà observée.
   switchPlayer(pending,true);
+  if(pending&&video.readyState>=2&&(!det.automatic||aligned())){
+    watchRemoval(performance.now(),motionFrac(P.curA,P.prevA,P.idx,22)<=.005);
+    P.prevA.set(P.curA);
+  }
   if(pending)return;
   if(src.type==='camera')rememberFrame(curF());
   recRef();
@@ -1469,7 +1482,7 @@ function onClearDetected(){
   P.empty.set(curF());P.prevA.set(curF());
   recConfirm();rec.review=null;
   rememberFrame(curF());recRef();
-  if(det.switched){det.awaiting='dart';det.switched=false;say(g.players[g.cur].name+', à toi');render();return;}
+  if(det.switched){det.awaiting='dart';det.switched=false;announceReady();render();return;}
   if(g.turnEnded&&!g.over)switchPlayer(false,true);else det.awaiting='dart';
 }
 function undo(){
