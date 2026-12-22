@@ -18,7 +18,7 @@ p,output{color:#b4bfd8;font-size:14px}#bleState{flex:1;text-align:right}hr{borde
 nav, .live header{display:flex;align-items:center;justify-content:center;gap:12px}
 nav{margin:6px auto}nav button{padding:9px}input{width:min(23vw,160px);accent-color:cyan}
 </style>
-<link rel="stylesheet" href="theme.css?v=28"><script defer src="theme.js?v=28"></script><header><b>DARTIX</b><small>DMD VIRTUEL</small></header>
+<link rel="stylesheet" href="theme.css?v=28"><script defer src="theme.js?v=28dmd"></script><header><b>DARTIX</b><small>DMD VIRTUEL</small></header>
 <figure><canvas width="128" height="64"></canvas></figure><nav><button id="audio">Activer le son</button><input id="level" aria-label="Volume" type="range" value="55"><button onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">Plein écran</button><button id="modeFX"></button></nav>
 <style>
 nav{flex-wrap:wrap;gap:6px}nav button{font-size:12px;padding:7px}
@@ -29,7 +29,7 @@ nav{flex-wrap:wrap;gap:6px}nav button{font-size:12px;padding:7px}
 </style>
 <div id="film" hidden><canvas width="1920" height="1080"></canvas><button id="pass">Passer ›</button></div>
 <script src="coin.js?r=3"></script><script src="vendor/peer.js"></script><script src="sound.js?v=27"></script>
-<script src="flechettes.js?v=27.1"></script><script src="cinema.js"></script><div class="row"><small>128 × 64 · P4</small><button id="auto">Pause démo</button></div>
+<script src="flechettes.js?v=27.1"></script><script src="cinema.js?v=28dmd"></script><div class="row"><small>128 × 64 · P4</small><button id="auto">Pause démo</button></div>
 <h2>TEST DES ANIMATIONS</h2><section></section>
 <script>
 const scenes=[['Accueil',0,0,0,0,1,0],['Joueur 1',1,0,0,301,1,0],['Triple 7',2,7,3,280,1,21],['Simple 20',2,20,1,281,1,20],['Double 16',2,16,2,249,1,52],['Triple 20',2,20,3,189,1,112],['Total',3,0,0,189,1,112],['Joueur 2',1,0,0,301,2,0],['Centre 25',2,25,1,276,2,25],['Bull 50',2,25,2,226,2,75],['Raté',2,0,0,226,2,75],['Bust',4,0,0,16,1,0],['180 !',6,20,3,121,1,180],['Victoire',5,0,0,0,1,0]];
@@ -43,7 +43,8 @@ WebAssembly.instantiate(Uint8Array.from(atob('AGFzbQEAAAABDAFgB39/f39/f38BfwMCAQ
  if(!location.hash)play(0);
  setInterval(()=>{
  const now=performance.now();if(auto&&!cinema.busy&&now-start>=3200)play((idx+1)%scenes.length);
- if(profileFrame(now))return;
+ const custom=profileFrame(now);
+ if(window.dmdScore?.(current,window.dmdName||person,custom||cinema.busy)||custom)return;
  const addr=api.paint(...current,Math.floor((now-start)/50));
  const pixels=new Uint32Array(api.memory.buffer,addr,8192);
  for(let i=0;i<8192;i++){let k=pixels[i];buf.data.set([k>>16,k>>8&255,k&255,255],i*4)}
