@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 
-<title>Dartix V31.2 · Fléchettes</title>
+<title>Dartix V31.3 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -267,7 +267,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <div><h3>Jeu</h3><div class="tiles" id="segStart"><button class="tile" data-v="301">301</button><button class="tile" data-v="501">501</button><button class="tile" data-v="701">701</button></div></div>
       <div id="partySetup"><button id="options31">Mode · Classique</button><button id="preMenu">Réglages &amp; écrans</button></div>
 <dialog id="mode31"><form method="dialog">
-<h3>Dartix · V31.2</h3>
+<h3>Dartix · V31.3</h3>
 <p>Choisis ta variante</p>
 <select id="level31"><option value="0">Classique</option><option value="1">Pimenté · 6 événements</option><option value="2">Déjanté · 12 événements</option><option value="3">Chaos · 16 événements</option></select>
 <p>En mode festif, la roue tourne tous les 3 ou 4 tours après un premier passage de chacun. Elle s’arrête dès qu’un joueur atteint 40 ou moins. Le centre rouge donne un bouclier.</p>
@@ -289,7 +289,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
       <div class="row"><button id="guideLink" class="btn">Guide écrans</button></div>
-      <p class="muted"><span id="tfState">V31.2 · IA en préparation</span></p>
+      <p class="muted"><span id="tfState">V31.3 · IA en préparation</span></p>
       <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Journal avec photos avant/après</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
@@ -443,6 +443,87 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
   <div class="sheet" style="--c:var(--rd)">
     <div class="sheet-h"><b>Menu</b><button class="btn" id="stop31">Couper les gages</button><button id="menuClose" class="iconbtn" aria-label="Fermer">✕</button></div>
     <button class="btn green" id="pairBtn" style="width:100%">Connecter une tablette</button><button class="btn" id="speakerBtn" style="width:100%">Connecter un DMD virtuel</button>
+<style>
+#ledBox{font:15px/1.45 system-ui;color:#eee;border:1px solid #6f9aad;padding:12px;border-radius:14px;background:#101329;max-width:560px;margin:6px auto;box-sizing:border-box}
+#ledBox summary{cursor:pointer;font-weight:700;color:#7bf4ff}
+#ledBox button,#ledBox input,#ledBox select{border:1px solid #7295bd;background:#182441;color:white;min-height:40px;padding:7px;border-radius:9px;font:inherit;box-sizing:border-box;max-width:100%}
+#ledBox button{cursor:pointer;font-weight:600}#ledBox label{display:grid;grid-template-columns:55% 45%;align-items:center;margin:6px 0}
+#ledBox button:disabled{opacity:.55}#ledBox fieldset{margin:8px 0 0;padding:0;border:0;min-width:0}
+#ledBox .tilesLED{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+#ledBox #linkLed,#ledBox #applyLed{background:#75ead8;color:#091628;width:100%}
+#ledBox p{margin:9px 0}#ledBox #ledMsg{color:#ffd47d}
+.gold #ledBox{background:#1b1915;border-color:#bc9659}.gold #ledBox summary{color:#ffdc95}.gold #ledBox button,.gold #ledBox select,.gold #ledBox input{background:#30271c;border-color:#be9e64}
+</style>
+<details id="ledBox"><summary>Éclairage LED · Bluetooth</summary>
+<p id="ledMsg" role="status">Allume ton ESP32, puis sélectionne Dartix LED.</p>
+<button type="button" id="linkLed">Connecter Dartix LED</button>
+<fieldset disabled><label>Nombre de LED<input type="number" min="1" max="240" required id="ledN"></label>
+<label>Luminosité (%)<input type="number" min="0" max="40" required id="ledB"></label>
+<label>LED devant le 20<input type="number" min="1" max="240" required id="ledO"></label>
+<label>Sens vu de face<select id="ledD"><option>Horaire</option><option>Inverse</option></select></label>
+<label>Couleurs<select id="ledC"><option>RGB</option><option>GRB</option><option>BGR</option><option>BRG</option><option>RBG</option><option>GBR</option></select></label>
+<button type="button" id="applyLed">Enregistrer sur l’ESP32</button>
+<p>La première LED est la n° 1. Le repère doit être rouge, le secteur 20 vert. Les tests utilisent les réglages enregistrés.</p>
+<div class="tilesLED"></div></fieldset></details>
+<script>
+(()=>{
+const root=document.querySelector('#ledBox'),get=id=>root.querySelector('#'+id),btn=get('linkLed'),status=get('ledMsg'),panel=root.querySelector('fieldset');
+const uid=i=>'daf7000'+i+'-05a0-4589-bfa4-f92ad2113001';
+let device,write,settings,queue=Promise.resolve(),paused=false;
+function reset(){
+ write=settings=null;btn.disabled=false;btn.textContent='Connecter Dartix LED';panel.disabled=true;status.textContent='Déconnecté · touche pour reconnecter';
+}
+function send(...bytes){
+ const target=write;
+ if(!target)return Promise.resolve(false);
+ const packet=new Uint8Array(6);packet.set(bytes);
+ queue=queue.then(async()=>{
+  if(target!==write)return false;
+  try{await target.writeValueWithResponse(packet);return true}
+  catch{status.textContent='Échec de transmission. Reconnecte le bandeau.';return false}
+ });
+ return queue
+}
+btn.onclick=async()=>{
+ if(write){device.gatt.disconnect();reset();return}
+ if(!navigator.bluetooth){status.textContent='Ouvre Dartix en HTTPS dans Chrome sur Android et active le Bluetooth.';return}
+ btn.disabled=true;
+ try{
+  device=await navigator.bluetooth.requestDevice({filters:[{services:[uid(1)]},{name:'Dartix LED'}],optionalServices:[uid(1)]});
+  device.addEventListener('gattserverdisconnected',reset,{once:true});
+  const server=await device.gatt.connect(),service=await server.getPrimaryService(uid(1));
+  settings=await service.getCharacteristic(uid(3));
+  const cfg=await settings.readValue();
+  if(cfg.byteLength!==5)throw Error();
+  get('ledN').value=cfg.getUint8(0);get('ledB').value=cfg.getUint8(1);get('ledO').value=cfg.getUint8(2)+1;
+  get('ledD').selectedIndex=cfg.getUint8(3);get('ledC').selectedIndex=cfg.getUint8(4);
+  write=await service.getCharacteristic(uid(2));paused=false;
+  btn.textContent='Déconnecter';status.textContent='Connecté · Dartix LED';panel.disabled=false;
+  send(1,window.__fl?.g?.cur||0)
+ }catch(e){if(device?.gatt.connected)device.gatt.disconnect();reset();status.textContent=e.name==='NotFoundError'?'Sélection annulée ou ESP32 introuvable.':'Connexion impossible. Vérifie le Bluetooth et les autorisations.'}
+ finally{btn.disabled=false}
+};
+get('applyLed').onclick=async()=>{
+ const n=+get('ledN').value,b=+get('ledB').value,o=+get('ledO').value;
+ if([...panel.querySelectorAll('input')].some(i=>!i.reportValidity())||o>n){status.textContent='Vérifie les valeurs et la position du 20.';return}
+ if(await send(20,n,b,o-1,get('ledD').selectedIndex,get('ledC').selectedIndex))status.textContent='Réglages envoyés · teste le secteur 20';
+};
+for(const [title,op,a=0] of [['Repère rouge',11],['Secteur 20',12,20],['Joueur 1',1],['Joueur 2',1,1],['Simple 6',2,6],['Double 3',3,3],['Triple 20',4,20],['Centre 25',5],['Bull 50',6],['Raté',7],['Bust',8],['Victoire',9],['Rotation',10],['180',13],['Éteindre',0],['Reprendre',1,255]]){
+ const el=document.createElement('button');el.type='button';el.textContent=title;
+ el.onclick=()=>{paused=op===0;send(op,a===255?window.__fl?.g?.cur||0:a)};
+ root.querySelector('.tilesLED').append(el)
+}
+addEventListener('flechettes',({detail:d})=>{
+ if(!write||paused)return;
+ if(d.type==='turn'||d.type==='gameStart')send(1,window.__fl?.g?.cur||0);
+ if(d.type==='dart')send(!d.mult?7:d.num===25?d.mult===2?6:5:d.mult+1,d.num);
+ if(d.type==='bust')send(8);
+ if(d.type==='win')send(9);
+ if(d.type==='turnEnd'&&d.total===180)send(13)
+});
+})();
+</script>
+
     <div class="set">
       <label class="chk"><input type="checkbox" id="learnOn"> Apprentissage local</label>
       <label class="chk"><input type="checkbox" checked id="useAI"> TensorFlow.js · avis sans attente</label><p class="muted" id="labInfo"></p>
@@ -450,7 +531,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <a style="color:var(--cy)" href="labo29/">Ouvrir Dartix Labo V29.2</a><button class="btn green" id="labExport">Exporter mes corrections</button>
       <p class="muted">Fichier JSON sans photo ni nom de joueur. Aucune transmission automatique.</p>
       <button class="btn" id="forget">Effacer les exemples</button>
-      <p class="muted">V31.2 · Comparatif dans Stats. Le modèle reste fixe, les corrections alimentent l’apprentissage local.</p>
+      <p class="muted">V31.3 · Comparatif dans Stats. Le modèle reste fixe, les corrections alimentent l’apprentissage local.</p>
     </div>
     <div class="set">
       <h3>Détection</h3>
@@ -2003,13 +2084,13 @@ labStatus();
 let compare,worker,ready=false,serial29=0;
 function resetTF(){compare={requests:0,unavailable:0,auto:0,corrected:0,sent:0,ms:0}}
 resetTF();
-function tfText(){return 'V31.2 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
-function fallback29(){ready=false;$('#tfState').textContent='V31.2 · V28 seule'}
+function tfText(){return 'V31.3 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
+function fallback29(){ready=false;$('#tfState').textContent='V31.3 · V28 seule'}
 try{
  worker=new Worker(new URL('labo29/worker.js',document.baseURI));
  worker.onerror=fallback29;
  worker.onmessage=({data})=>{
-  if(data.ready){ready=true;$('#tfState').textContent='V31.2 · IA prête';return}
+  if(data.ready){ready=true;$('#tfState').textContent='V31.3 · IA prête';return}
   if(det.pending?.job===data.id)det.pending.ai=data
  }
 }catch{fallback29()}
