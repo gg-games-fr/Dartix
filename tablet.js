@@ -12,7 +12,7 @@ function speak(text){
   const u=new SpeechSynthesisUtterance(text);u.lang='fr-FR';
   speechSynthesis.cancel();speechSynthesis.speak(u)
 }
-$('voice').onclick=()=>{voice=!voice;$('voice').textContent=voice?'Voix · oui':'Voix · non';speak('Annonces activées')};
+$('voice').onclick=()=>{if(!window.speechSynthesis||!window.SpeechSynthesisUtterance){$('voice').textContent='Voix indisponible';return}voice=!voice;if(!voice)speechSynthesis.cancel();$('voice').textContent=voice?'Voix · oui':'Voix · non';speak('Annonces activées')};
 $('full').onclick=async()=>{
   try{
     if(document.fullscreenElement)await document.exitFullscreen();
@@ -52,7 +52,7 @@ function openPad(i){
 }
 function draw(s){
   window.ggWait?.(!!(host&&key&&!s));
-  if(!s?.active||!game?.active||JSON.stringify(s.box)!==JSON.stringify(game.box))window.boxPreview(s?.box,!!s?.active);
+  if(!s?.active||!game?.active||JSON.stringify(s.box)!==JSON.stringify(game.box))window.boxPreview(s?.box,!!s?.active,s?.players?.[s.cur]?.name);
 
   const prev=game;game=s;waiting=false;clearTimeout(timeout);
   if(!s||prev?.revision!==s.revision)$('pad').close();
