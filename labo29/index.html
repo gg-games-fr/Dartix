@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 
-<title>Dartix Labo V29.1 · Fléchettes</title>
+<title>Dartix Labo V29.2 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -162,7 +162,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
       <div class="row"><button id="guideLink" class="btn">Guide écrans</button><a class="btn" href="studio/" target="_blank" rel="noopener">Studio ↗</a></div><small id="linked" style="overflow-wrap:anywhere"></small>
-      <p class="muted"><span id="tfState">Labo V29.1 · IA en préparation</span></p>
+      <p class="muted"><span id="tfState">Labo V29.2 · IA en préparation</span></p>
       <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Journal avec photos avant/après</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
@@ -323,7 +323,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <button class="btn green" id="labExport">Exporter mes corrections</button>
       <p class="muted">Fichier JSON sans photo ni nom de joueur. Aucune transmission automatique.</p>
       <button class="btn" id="forget">Effacer les exemples</button>
-      <p class="muted">Labo V29.1 · Comparatif dans Stats. Le modèle reste fixe, les corrections alimentent l’apprentissage local.</p>
+      <p class="muted">Labo V29.2 · Comparatif dans Stats. Le modèle reste fixe, les corrections alimentent l’apprentissage local.</p>
     </div>
     <div class="set">
       <h3>Détection</h3>
@@ -1332,13 +1332,13 @@ labStatus();
 let compare,worker,ready=false,serial29=0;
 function resetTF(){compare={requests:0,unavailable:0,auto:0,corrected:0,sent:0,ms:0}}
 resetTF();
-function tfText(){return 'Labo V29.1 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
-function fallback29(){ready=false;$('#tfState').textContent='Labo V29.1 · V28 seule'}
+function tfText(){return 'Labo V29.2 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
+function fallback29(){ready=false;$('#tfState').textContent='Labo V29.2 · V28 seule'}
 try{
  worker=new Worker(new URL('labo29/worker.js',document.baseURI));
  worker.onerror=fallback29;
  worker.onmessage=({data})=>{
-  if(data.ready){ready=true;$('#tfState').textContent='Labo V29.1 · IA prête';return}
+  if(data.ready){ready=true;$('#tfState').textContent='Labo V29.2 · IA prête';return}
   if(det.pending?.job===data.id)det.pending.ai=data
  }
 }catch{fallback29()}
@@ -1513,6 +1513,44 @@ function editDart(i,d){
 }
 
 /* ---------- Détection ---------- */
+// Comparer le ton du sisal à celui des deux secteurs voisins, sur la cible vide.
+function wireDoubt(x,y,r){
+  if(!P.empty||r<40||r>158||Math.abs(r-103)<9)return false;
+  const step=Math.PI/10,a=Math.atan2(x,-y),k=Math.round(a/step);
+  const side=Math.sign(a-k*step);
+  if(!side||r*Math.abs(Math.sin(a-(k+side*.5)*step))>3)return false;
+  function tone(angle,offset=0){
+    const values=[];
+    for(let d=offset-3;d<=offset+3;d++){
+      const [u,v]=applyH(P.H,(r+d)*Math.sin(angle),-(r+d)*Math.cos(angle));
+      if(!(u>=0&&u<P.w&&v>=0&&v<P.h))return NaN;
+      values.push(P.empty[Math.floor(v)*P.w+Math.floor(u)]);
+    }
+    return values.sort((a,b)=>a-b)[3];
+  }
+  // Exiger le même contraste de part et d’autre de la pointe.
+  return [-7,0,7].filter(offset=>{
+    const own=tone(k*step,offset),other=tone((k+side)*step,offset),at=tone(a,offset);
+    return Math.abs(own-other)>65&&Math.abs(at-other)*3<Math.abs(at-own);
+  }).length>=2;
+}
+function firstShaft(res,light,dark){
+  if(!P.empty||g.turnDarts.length||g.onBoard||det.oscillating||det.weak||
+    !res.side||!res.fine||res.fine[4]<35||light>=dark*1.6||
+    Math.hypot(res.tip[0]-res.fine[0],res.tip[1]-res.fine[1])>2.5)return false;
+  const [u,v,m,b]=res.fine;
+  if(!P.core[Math.round(v)*P.w+Math.round(u)])return false;
+  // La référence doit encore être celle de la cible vide vérifiée.
+  for(let j=0;j<P.idx.length;j+=5){
+    const i=P.idx[j];if(P.ref[i]!==P.empty[i])return false;
+  }
+  let support=0;
+  for(let x=Math.round(u)-1;x>=Math.max(0,u-100);x--){
+    const i=Math.round(m*x+b)*P.w+x;
+    if(Math.abs(P.detail[i]-P.detailRef[i]-res.diff.delta)>24)support++;
+  }
+  return support>=45;
+}
 function handleSettled(){
   const pending=det.pending;
   det.pending=null;
@@ -1590,7 +1628,7 @@ function handleSettled(){
         if(v>P.hi[k]+35)lighter++;else if(v<P.lo[k]-35)darker++;
       }else if(diff>35)lighter++;else if(diff< -35)darker++;
     }
-    if(lighter>darker){
+    if(lighter>darker&&!firstShaft(res,lighter,darker)){
       if(det.oscillating){det.had=true;det.lastMotion=performance.now();return}
       rememberFrame(C,true);det.review=lighter<darker*2;if(!det.review)recRef();else recReview('ambigu',res);toast('Retrait ou mouvement ambigu. Vérifie le score.',3500);return;
     }
@@ -1703,13 +1741,18 @@ function handleSettled(){
     const edge=score.r*Math.abs(Math.sin(angle-(Math.floor(angle/step)+.5)*step));
     const ringDist=Math.min(...[RING.tIn,RING.tOut,RING.dIn,RING.dOut].map(r=>Math.abs(score.r-r)));
     const limited=res.diff.cnt<P.minA*15;
-    if(conflict||limited&&(edge<1.2||ringDist<1.5)){
+    const doubtful=edge<=Math.min(3,score.r*Math.PI/360)&&wireDoubt(x,y,score.r);
+    if(doubtful||conflict||limited&&(edge<1.2||ringDist<1.5)){
+      if(doubtful){
+        rememberFrame(C,true);recReview('fil',res);
+        checkCenter(res.tip[0],res.tip[1]);return;
+      }
       if(stable&&alt.num&&Math.hypot(fx-x,fy-y)<=5){
         learned=matchLocal(x,y,score,alt);
         if(learned===score&&(alt.num!==score.num||alt.mult!==score.mult))learned=null;
       }
       if(!learned){
-      if(assist())return;
+      if((!conflict||Math.hypot(fine[0]-res.tip[0],fine[1]-res.tip[1])<P.w*.10)&&assist())return;
       rememberFrame(C,true);recReview(conflict?'pointes':'fil',res);
       checkCenter(res.tip[0],res.tip[1],conflict?alt:null);
       return;
