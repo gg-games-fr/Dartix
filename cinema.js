@@ -30,7 +30,7 @@ const cinema=(()=>{
  }
  function receive(msg,initial,fresh){
   const apply=()=>{
-   current=msg.box;start=performance.now();
+   window.dmdName=msg.player||'';current=msg.box;start=performance.now();
    if(fresh&&!(preferStudio&&msg.scenes?.length)&&show(current))return;
    stop();loadProfile(msg,initial)
   };
