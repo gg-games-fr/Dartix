@@ -19,7 +19,7 @@ nav, .live header{display:flex;align-items:center;justify-content:center;gap:12p
 nav{margin:6px auto}nav button{padding:9px}input{width:min(23vw,160px);accent-color:cyan}
 </style>
 <link rel="stylesheet" href="theme.css?v=28"><script defer src="theme.js?v=28dmd"></script><header><b>DARTIX</b><small>DMD VIRTUEL</small></header>
-<figure><canvas width="128" height="64"></canvas></figure><nav><button id="audio">Activer le son</button><input id="level" aria-label="Volume" type="range" value="55"><button onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">Plein écran</button><button id="modeFX"></button></nav>
+<figure><canvas width="128" height="64"></canvas></figure><nav><button id="audio">Activer le son</button><input id="level" aria-label="Volume" type="range" value="55"><button onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">Plein écran</button><span id="modeFX" hidden></span></nav>
 <style>
 nav{flex-wrap:wrap;gap:6px}nav button{font-size:12px;padding:7px}
 #film:not([hidden]){display:grid;place-items:center;position:fixed;inset:0;z-index:100;background:black}
@@ -28,8 +28,97 @@ nav{flex-wrap:wrap;gap:6px}nav button{font-size:12px;padding:7px}
 @media(max-width:540px){.live figure{width:min(98vw,calc(200dvh - 350px))}}
 </style>
 <div id="film" hidden><canvas width="1920" height="1080"></canvas><button id="pass">Passer ›</button></div>
-<script src="coin.js?r=3"></script><script src="vendor/peer.js"></script><script src="sound.js?v=27"></script>
-<script src="flechettes.js?v=27.1"></script><script src="cinema.js?v=28dmd"></script><div class="row"><small>128 × 64 · P4</small><button id="auto">Pause démo</button></div>
+<script src="coin.js?r=3"></script><script src="vendor/peer.js"></script><script>let ac,master,bus,noise,enabled=false;
+const sound=document.querySelector('#audio'),level=document.querySelector('#level');
+level.oninput=()=>master?.gain.setTargetAtTime(level.value/100,ac.currentTime,.02);
+sound.onclick=async()=>{
+ try{
+ if(!ac){
+ ac=new AudioContext();master=ac.createGain();master.connect(ac.destination);level.oninput();
+ noise=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate);
+ const a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=2*Math.random()-1;
+ }
+ await ac.resume();enabled=!enabled;
+ sound.textContent=enabled?'Couper le son':'Activer le son';
+ if(enabled)fx(...current);else{silence();}
+ }catch{sound.textContent='Réessayer le son'}
+};
+function silence(){if(bus)bus.gain.setTargetAtTime(0,ac.currentTime,.009)}
+function fx(k,n,m){
+ if(!enabled)return;
+ silence();bus=ac.createGain();bus.connect(master);
+ const now=ac.currentTime+.01;
+ function play(delay,duration,hz,end,vol,type='sine',attack=.005){
+ const t=now+delay,g=ac.createGain(),src=type==='noise'?ac.createBufferSource():ac.createOscillator();
+ let f=src;
+ if(type==='noise'){src.buffer=noise;f=ac.createBiquadFilter();f.type='lowpass';src.connect(f)}
+ else src.type=type;
+ f.frequency.setValueAtTime(hz,t);f.frequency.exponentialRampToValueAtTime(end,t+duration);
+ f.connect(g);g.connect(bus);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+attack);
+ g.gain.exponentialRampToValueAtTime(.0001,t+duration);
+ src.start(t,...(type==='noise'?[Math.random()*.7]:[]));src.stop(t+duration);
+ }
+ const notes=(ns,step=.105)=>ns.forEach((v,i)=>play(step*i,.48,v,v,.17,'triangle'));
+ 
+ if(k===5||k===6){
+ for(const d of [0,.4,.85,1.3,1.7]){
+ if(d)play(d-.29,.31,680,2350,.1,'sine',.21);
+ play(d,.65,162,42,.33);play(d,1,3100,160,.52,'noise');
+ for(let i=0;i<16;i++)play(d+.05+Math.random()*.38,.09,8500,2200,.135,'noise');
+ }
+ if(k===5)notes([523,659,784,1047,1319],.19);
+ }else if(k===2&&m===3){
+ play(0,1.95,1500,140,.68,'noise',.19);
+ for(let i=0;i<36;i++)play(Math.random()*1.25,.04+Math.random()*.11,4200,610,.09+Math.random()*.16,'noise');
+ }else if(k===2&&n===25)notes(m===2?[440,880,1320,1760]:[440,660,880]);
+ else if(k===4)play(0,.8,300,65,.21,'sawtooth');
+ else if(k===2&&!m)play(0,.42,610,105,.17);
+ else if(k===2){play(0,.22,215,70,.34);play(0,.09,4800,400,.35,'noise');if(m===2)notes([659,988])}
+ else notes(k===3?[392,494,587]:[523,784]);
+}
+
+</script>
+<script src="flechettes.js?v=27.1"></script><script>const cinema=(()=>{
+ const film=document.getElementById('film'),mode=document.getElementById('modeFX');
+ const engine=window.Flechettes?.(film.querySelector('canvas'));
+ let generation=0,pending=null;
+ function category([k,n,m]){
+  if(k!==2)return;
+  if(n===25)return m===2?'centre50':m===1?'centre25':null;
+  if(!(n>=1&&n<=20))return;
+  return m===3?(n===20?'triple20':'triple'):null
+ }
+ function stop(){generation++;pending=null;engine?.stop();film.hidden=true}
+ function finish(id){
+  if(id!==generation)return;
+  film.hidden=true;
+  const next=pending;pending=null;next?.()
+ }
+ document.getElementById('pass').onclick=()=>engine?.stop();
+ function show(box){
+  stop();
+  const key=category(box);
+  if(!key||!engine)return false;
+  const id=generation;
+  silence();
+  film.hidden=false;
+  try{engine.play(key,{muted:!enabled}).finally(()=>finish(id));return true}
+  catch{finish(id);return false}
+ }
+ function receive(msg,initial,fresh){
+  const apply=()=>{
+   window.dmdName=msg.player||'';current=msg.box;start=performance.now();
+   if(fresh&&show(current))return;
+   stop();silence();if(!initial)fx(...current)
+  };
+  if(!film.hidden&&msg.box[0]===3){pending=apply;return}
+  apply()
+ }
+ level.addEventListener('input',()=>engine?.mix(!enabled,level.value/100));
+ return {show,stop,receive,get busy(){return !film.hidden}}
+})();
+
+</script><div class="row"><small>128 × 64 · P4</small><button id="auto">Pause démo</button></div>
 <h2>TEST DES ANIMATIONS</h2><section></section>
 <script>
 const scenes=[['Accueil',0,0,0,0,1,0],['Joueur 1',1,0,0,301,1,0],['Triple 7',2,7,3,280,1,21],['Simple 20',2,20,1,281,1,20],['Double 16',2,16,2,249,1,52],['Triple 20',2,20,3,189,1,112],['Total',3,0,0,189,1,112],['Joueur 2',1,0,0,301,2,0],['Centre 25',2,25,1,276,2,25],['Bull 50',2,25,2,226,2,75],['Raté',2,0,0,226,2,75],['Bust',4,0,0,16,1,0],['180 !',6,20,3,121,1,180],['Victoire',5,0,0,0,1,0]];
@@ -43,15 +132,15 @@ WebAssembly.instantiate(Uint8Array.from(atob('AGFzbQEAAAABDAFgB39/f39/f38BfwMCAQ
  if(!location.hash)play(0);
  setInterval(()=>{
  const now=performance.now();if(auto&&!cinema.busy&&now-start>=3200)play((idx+1)%scenes.length);
- const custom=profileFrame(now);
- if(window.dmdScore?.(current,window.dmdName||person,custom||cinema.busy)||custom)return;
- const addr=api.paint(...current,Math.floor((now-start)/50));
+ const custom=false;
+ if(window.dmdScore?.(current,window.dmdName||'',custom||cinema.busy)||custom)return;
+ const addr=api.paint(...current,current[0]===2&&current[1]<=20&&current[2]===1?25:Math.floor((now-start)/50));
  const pixels=new Uint32Array(api.memory.buffer,addr,8192);
  for(let i=0;i<8192;i++){let k=pixels[i];buf.data.set([k>>16,k>>8&255,k&255,255],i*4)}
  ctx.putImageData(buf,0,0)
  },50);
 });
-</script><script src="humour.js?v=27"></script><script src="player.js?v=27"></script><script>const Party=(()=>{
+</script><script>const Party=(()=>{
 const names=['Classique','Double ou rien','Fléchette en or','Joker','Chrono','Cible maudite','Zone interdite','Zone en or','Tour aveugle','Seconde chance','Tour inversé','Vol','Sabotage','Duel','Pari','Échange','Coup de pouce'];
 const levels=[0,1,1,1,2,2,1,1,2,1,3,2,3,3,2,3,2];
 const random=n=>Math.floor(Math.random()*n),pick=a=>a[random(a.length)];
