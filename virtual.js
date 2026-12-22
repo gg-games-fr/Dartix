@@ -62,7 +62,7 @@
   const key=n===25?(m===2?'centre50':m===1?'centre25':null):
    n>=1&&n<=20?(m===1?'simple':m===3?(n===20?'triple20':'triple'):null):null;
   if(!key||frames?.length&&localStorage.getItem('preferStudio')==='1')return;
-  const id=serial;playing=true;
+  const id=serial;playing=true;window.dmdScore?.(args,person,true);
   try{
    if(!await load()||id!==serial)return;
    screen.style.display='block';ctx.canvas.style.display='none';
@@ -90,7 +90,8 @@
   api=instance.exports;
   setInterval(()=>{
    if(!mode||playing||document.hidden||!holder.clientWidth)return;
-   if(localScene())return;
+   const custom=localScene();
+   if(window.dmdScore?.(args,person,custom)||custom)return;
    const addr=api.paint(...args,Math.floor((performance.now()-start)/50));
    const pixels=new Uint32Array(api.memory.buffer,addr,8192);
    for(let i=0;i<8192;i++){
