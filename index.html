@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 
-<title>Dartix V31.5 · Fléchettes</title>
+<title>Dartix V31.6 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -267,7 +267,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <div><h3>Jeu</h3><div class="tiles" id="segStart"><button class="tile" data-v="301">301</button><button class="tile" data-v="501">501</button><button class="tile" data-v="701">701</button></div></div>
       <div id="partySetup"><button id="options31">Mode · Classique</button><button id="preMenu">Réglages &amp; écrans</button></div>
 <dialog id="mode31"><form method="dialog">
-<h3>Dartix · V31.5</h3>
+<h3>Dartix · V31.6</h3>
 <p>Choisis ta variante</p>
 <select id="level31"><option value="0">Classique</option><option value="1">Pimenté · 6 événements</option><option value="2">Déjanté · 12 événements</option><option value="3">Chaos · 16 événements</option></select>
 <p>En mode festif, la roue tourne tous les 3 ou 4 tours après un premier passage de chacun. Elle s’arrête dès qu’un joueur atteint 40 ou moins. Le centre rouge donne un bouclier.</p>
@@ -289,7 +289,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
       <div class="row"><button id="guideLink" class="btn">Guide écrans</button></div>
-      <p class="muted"><span id="tfState">V31.5 · IA en préparation</span></p>
+      <p class="muted"><span id="tfState">V31.6 · IA en préparation</span></p>
       <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Journal avec photos avant/après</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
@@ -618,7 +618,7 @@ window.dartixLight=d=>{
       <a style="color:var(--cy)" href="labo29/">Ouvrir Dartix Labo V29.2</a><button class="btn green" id="labExport">Exporter mes corrections</button>
       <p class="muted">Fichier JSON sans photo ni nom de joueur. Aucune transmission automatique.</p>
       <button class="btn" id="forget">Effacer les exemples</button>
-      <p class="muted">V31.5 · Comparatif dans Stats. Le modèle reste fixe, les corrections alimentent l’apprentissage local.</p>
+      <p class="muted">V31.6 · Comparatif dans Stats. Le modèle reste fixe, les corrections alimentent l’apprentissage local.</p>
     </div>
     <div class="set">
       <h3>Détection</h3>
@@ -2194,13 +2194,13 @@ labStatus();
 let compare,worker,ready=false,serial29=0;
 function resetTF(){compare={requests:0,unavailable:0,auto:0,corrected:0,sent:0,ms:0}}
 resetTF();
-function tfText(){return 'V31.5 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
-function fallback29(){ready=false;$('#tfState').textContent='V31.5 · V28 seule'}
+function tfText(){return 'V31.6 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
+function fallback29(){ready=false;$('#tfState').textContent='V31.6 · V28 seule'}
 try{
  worker=new Worker(new URL('labo29/worker.js',document.baseURI));
  worker.onerror=fallback29;
  worker.onmessage=({data})=>{
-  if(data.ready){ready=true;$('#tfState').textContent='V31.5 · IA prête';return}
+  if(data.ready){ready=true;$('#tfState').textContent='V31.6 · IA prête';return}
   if(det.pending?.job===data.id)det.pending.ai=data
  }
 }catch{fallback29()}
@@ -2344,7 +2344,7 @@ function afterChange(evs){
   evs.forEach(ev=>{if(ev.type==='bust')emit('bust',{player:g.players[g.cur].name});});
   if(g.over){det.awaiting='dart';det.switched=false;emit('win',{player:g.players[g.winner].name});say(`Victoire de ${g.players[g.winner].name}`);setTimeout(showWin,900);return;}
   if(g.turnEnded){
-    say(g.bust?'Bust':`Total ${turnTotal(g)}`);
+    say(g.bust?'Dépassement, tour annulé':`Total ${turnTotal(g)}`);
     emit('turnEnd',{player:g.players[g.cur].name,total:g.bust?0:turnTotal(g),bust:g.bust,remaining:g.players[g.cur].remaining});
     syncAwaiting();
   }else{det.awaiting='dart';det.switched=false;}
@@ -2412,10 +2412,13 @@ function watchRemoval(now,stable,early=false){
  if(!det.clearSince)det.clearSince=now;
  det.pending=null;det.had=false;
  if(now-det.clearSince>=(early?450:260)){
-  if(early){
-   pushUndo();g.turnEnded=true;Party.finish(g);
-   if(g.over){afterChange([]);render();return true}
-   emit('turnEnd',{player:g.players[g.cur].name,total:turnTotal(g),remaining:g.players[g.cur].remaining});
+  // Un retrait remet la caméra à zéro, jamais le compteur de lancers.
+  if(early&&!g.turnEnded){
+   g.onBoard=0;
+   for(const dart of g.turnDarts)dart.onBoard=false;
+   onClearDetected();
+   toast('Tour conservé · '+(3-g.turnDarts.length)+' à lancer ou touche Fin de tour');
+   render();return true
   }
   onClearDetected()
  }
@@ -2483,6 +2486,46 @@ function editDart(i,d){
 
 /* ---------- Détection ---------- */
 // Comparer le ton du sisal à celui des deux secteurs voisins, sur la cible vide.
+
+// Identifier le lit de sisal à partir de la cible vide, sur plusieurs rayons.
+// Les deux secteurs de référence doivent avoir un contraste franc.
+function opticalBed(x,y,score){
+ if(!P.empty||score.r<34||score.r>155||Math.abs(score.r-103)<12||score.mult!==1)return null;
+ const r=score.r,a=Math.atan2(x,-y),step=Math.PI/10,k=Math.round(a/step),side=Math.sign(a-k*step);
+ if(!side||r*Math.abs(Math.sin(a-(k+side*.5)*step))>2.5)return null;
+ function tone(angle,radius){
+  const [u,v]=applyH(P.H,radius*Math.sin(angle),-radius*Math.cos(angle));
+  if(u<0||u>=P.w||v<0||v>=P.h)return NaN;
+  return P.empty[Math.floor(v)*P.w+Math.floor(u)]
+ }
+ let votes=0;
+ for(const d of [-6,-4,-2,0,2,4,6]){
+  const own=tone(k*step,r+d),other=tone((k+side)*step,r+d),hit=tone(a,r+d);
+  if(Math.abs(own-other)>80&&Math.abs(hit-other)*2<Math.abs(hit-own))votes++;
+ }
+ if(votes<6)return null;
+ return scoreFromBoard(...boardPoint((k+side)*18,r))
+}
+// Vérifier le bord du triple contre les tons des deux lits voisins.
+function opticalTriple(x,y,r){
+ const edge=r<103?99:107;
+ if(Math.abs(r-edge)>1.5||!P.empty)return null;
+ const angle=Math.atan2(x,-y),step=Math.PI/10,k=Math.round(angle/step);
+ if(Math.abs(angle-k*step)>.11)return null;
+ let inside=0,outside=0;
+ for(const off of [-.04,-.02,0,.02,.04]){
+  const tone=radius=>{
+   const [u,v]=applyH(P.H,radius*Math.sin(angle+off),-radius*Math.cos(angle+off));
+   if(u<0||u>=P.w||v<0||v>=P.h)return NaN;
+   return P.empty[Math.floor(v)*P.w+Math.floor(u)]
+  };
+  const band=tone(103),bed=tone(edge+(edge<103?-6:6)),hit=tone(r);
+  if(Math.abs(band-bed)<65)continue;
+  if(Math.abs(hit-band)*2<Math.abs(hit-bed))inside++;
+  if(Math.abs(hit-bed)*2<Math.abs(hit-band))outside++
+ }
+ return inside>=4?3:outside>=4?1:null
+}
 function wireDoubt(x,y,r){
   if(!P.empty||r<40||r>158||Math.abs(r-103)<9)return false;
   const step=Math.PI/10,a=Math.atan2(x,-y),k=Math.round(a/step);
@@ -2649,9 +2692,11 @@ function handleSettled(){
   const score=scoreFromBoard(x,y);
   const central=det.automatic&&score.r<2*RING.outer;
   const fine=res.fine;
+  const bullCore=score.r<=RING.bull*.6&&fine&&fine[4]>=60&&
+    Math.hypot(...applyH(P.Hinv,fine[0]+.5+cfg.tipDx,fine[1]+.5+cfg.tipDy))<RING.bull-1;
   const precise=central&&safeCenter(x,y)&&res.side&&fine&&
     Math.hypot(fine[0]-res.tip[0],fine[1]-res.tip[1])<=2.5&&
-    clearPoint(P.detail,P.detailRef,P.w,P.h,fine,res.diff.delta);
+    (bullCore||clearPoint(P.detail,P.detailRef,P.w,P.h,fine,res.diff.delta));
   // Deux observations espacées, dans la même zone et à moins de 4 mm.
   if(!pending||pending.clear||pending.retryNone){
     det.pending={x,y,score,precise,central,time:performance.now(),frame:video.currentTime};
@@ -2703,12 +2748,22 @@ function handleSettled(){
     Math.abs(res.tip[1]-(fine[2]*res.tip[0]+fine[3]))>8);
   if(!agree||gap>4||weakUncertain||inconsistentAxis){
     rememberFrame(C,true);
-    det.review=true;recReview('incertain',res);toast('Impact incertain. Vérifie la cible et saisis le score avec + Fléchette.',4500);
+    det.review=true;recReview('incertain',res);
+    if(pending.score&&res.side&&fine&&Number.isFinite(gap)&&gap<10)checkCenter(...res.tip.slice(0,2),pending.score);
+    else toast('Impact incertain. Vérifie la cible et saisis le score avec + Fléchette.',4500);
     return;
   }
   // Deux localisations peuvent suivre le même axe mais s'arrêter
   // sur deux secteurs différents, par exemple si les fûts se recouvrent.
+  let optical=null;
   if(det.automatic&&fine&&!central&&score.num){
+    if(stable&&!learned&&fine[4]>=50&&Math.hypot(fine[0]-res.tip[0],fine[1]-res.tip[1])<1.5){
+     optical=opticalBed(x,y,score);
+     const mult=opticalTriple(x,y,score.r);
+     if(mult)optical={...score,mult};
+    }
+  }
+  if(det.automatic&&fine&&!central&&score.num&&!optical){
     const [fx,fy]=applyH(P.Hinv,fine[0]+.5+cfg.tipDx,fine[1]+.5+cfg.tipDy);
     const alt=scoreFromBoard(fx,fy);
     const outerRisk=Math.abs(score.r-RING.dOut)<1.5;
@@ -2745,7 +2800,7 @@ function handleSettled(){
   }
   det.lastRaw=res.tip;
   const fx=res.tip[0]+0.5+cfg.tipDx,fy=res.tip[1]+0.5+cfg.tipDy;det.lastFix=[fx,fy];
-  const X=x,Y=y,s=learned||score;
+  const X=x,Y=y,s=optical||learned||score;
   if(learned)toast('Apprentissage local · '+dartLabel(s.num,s.mult));
   rememberFrame(C,true);
   rec.review=null;
@@ -2956,11 +3011,11 @@ function renderStatus(){
   let c='',m='',s='';
   if(g.over){c='off';m='PARTIE TERMINÉE';}
   else if(det.lostSince){c='mv';m='CIBLE EN MOUVEMENT';s='Comptage en pause';}
-  else if(det.awaiting==='clear'){c='cl';m='RETIRE LES FLÈCHETTES';s=det.switched?'Si elle est vide, touche « Cible vide »':'Dartix attend une cible vide';}
+  else if(det.awaiting==='clear'){c='cl';m=g.bust?'BUST · TOUR ANNULÉ':'RETIRE LES FLÈCHETTES';s=g.bust?'Retire les fléchettes · score rétabli':det.switched?'Si elle est vide, touche « Cible vide »':'Dartix attend une cible vide';}
   else if(det.mode==='moving'){c='mv';m='MOUVEMENT…';s=(det.movingSince&&performance.now()-det.movingSince>5000)?'Image instable : fixe le téléphone, évite les reflets':'Analyse en cours';}
   else if(det.review){c='mv';m='SCORE NON AJOUTÉ';s='Si tu as lancé, touche + Fléchette';}
   else if(src.type==='photo'){m='MODE PHOTO';s='Charge la photo suivante ou touche la cible';}
-  else{m=`<i>${nm}</i> À TOI`;s='LANCE TES FLÈCHETTES';}
+  else{m=`<i>${nm}</i> À TOI`;s=g.turnDarts.length===2?'DERNIÈRE FLÉCHETTE':'LANCE TES FLÈCHETTES';}
   b.className='banner '+c;
   if(M.dataset.k!==m){M.dataset.k=m;M.innerHTML=m;}
   if(S.textContent!==s)S.textContent=s;
