@@ -556,12 +556,15 @@ async function reconnect(){
  if(device)return connectLED(device);
  try{
   const saved=localStorage.getItem(memory);
-  if(saved==='off'||!navigator.bluetooth?.getDevices)return;
+  if(!saved||saved==='off')return;
+  if(!navigator.bluetooth?.getDevices){status.textContent='Chrome demande une action · touche Connecter Dartix LED';return}
   const list=(await navigator.bluetooth.getDevices()).filter(d=>saved?d.id===saved:d.name==='Dartix LED');
   if(list.length===1)connectLED(list[0]);
+  else status.textContent='Bandeau non retrouvé · touche Connecter Dartix LED';
  }catch{}
 }
 addEventListener('pageshow',reconnect);
+navigator.bluetooth?.addEventListener?.('availabilitychanged',e=>{if(e.value)reconnect()});
 document.addEventListener('visibilitychange',reconnect);
 get('applyLed').onclick=async()=>{
  const n=+get('ledN').value,b=+get('ledB').value,o=+get('ledO').value;
@@ -1777,7 +1780,7 @@ function tabletHost(game, execute,dmd=false) {
     $('#pairCode').hidden=false
   }
   function stop(){
-    access.hide();clearInterval(timer);clearTimeout(expiry);ready=false;key=url=null;
+    clearTimeout(retryHost);access.hide();clearInterval(timer);clearTimeout(expiry);ready=false;key=url=null;
     const old=peer;peer=null;detach();old?.destroy();
     $('#pairCode').replaceChildren();dialog.close()
   }
@@ -1789,22 +1792,37 @@ function tabletHost(game, execute,dmd=false) {
   $('#pairStop').before(keep,hint);
   let fixed=null;
   try{fixed=JSON.parse(localStorage.getItem(slot))}catch{}
+  const opt=document.createElement('label'),auto=document.createElement('input');
+  auto.type='checkbox';opt.className='chk';
+  opt.append(auto,dmd?' Reconnecter le DMD au lancement':' Partager les scores, les commandes et la caméra de jeu au lancement');
+  keep.before(opt);
+  let retryHost, suspended=false;
+  function resume(){
+    try{fixed=JSON.parse(localStorage.getItem(slot));updateLink()}catch{return}
+    if(fixed?.auto===true&&!suspended&&!peer&&!document.hidden)invite(true)
+  }
   function updateLink(){
+    auto.checked=fixed?.auto===true;
     keep.textContent=fixed?'Révoquer le lien privé':'Garder ce lien privé';
-    hint.textContent=fixed?'Sur cet écran distant, ouvre le lien et ajoute-le aux favoris. Réactive le partage ici à chaque session. Toute personne ayant le lien peut se connecter.':'Pour éviter le QR à chaque partie, garde ce lien puis ouvre-le en favori sur ton écran distant.';
+    hint.textContent=fixed?'Ouvre ce lien en favori sur cet écran. Toute personne ayant le lien peut se connecter. Décoche pour revenir au partage manuel au prochain lancement.':'Pour éviter le QR à chaque partie, garde ce lien puis ouvre-le en favori sur ton écran distant.';
   }
   updateLink();
   keep.onclick=()=>{
    if(fixed){
     localStorage.removeItem(slot);fixed=null;updateLink();stop();return
    }
-   if(!url){status('Attends la création du lien.');return}
-   const [id,secret]=url.split('#')[1].split('.');
-   try{localStorage.setItem(slot,JSON.stringify({id,secret}));fixed={id,secret};updateLink()}
-   catch{status('Stockage local indisponible')}
+   saveLink(false)
   };
-  function invite(){
-    dialog.showModal();if(!remote)access.show();
+  auto.onchange=()=>saveLink(auto.checked);
+  function saveLink(enabled){
+   if(!url&&!fixed){updateLink();status('Attends la création du lien.');return}
+   const [id,secret]=fixed?[fixed.id,fixed.secret]:url.split('#')[1].split('.');
+   try{localStorage.setItem(slot,JSON.stringify({id,secret,auto:enabled}));fixed={id,secret,auto:enabled};updateLink();status(enabled?'Reconnexion activée · garde ce lien en favori':'Lien enregistré · partage manuel')}
+   catch{updateLink();status('Stockage local indisponible')}
+  };
+  function invite(background=false){
+    clearTimeout(retryHost);
+    if(background!==true){suspended=false;dialog.showModal();if(!remote)access.show()}
     if(peer)return;
     status('Connexion au service d’appairage…');
     if(!window.Peer||!window.qrcode){status('Recharge Dartix dans Chrome avec Internet.');return}
@@ -1818,12 +1836,18 @@ function tabletHost(game, execute,dmd=false) {
       const qr=qrcode(0,'M');qr.addData(url);qr.make();
       $('#pairCode').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
       status(fixed?'Ouvre le favori privé sur ton écran.':'Copie le lien ou scanne le QR code. Garde ce lien privé.');
-      expiry=setTimeout(()=>{if(!remote)stop()},300000)
+      expiry=setTimeout(()=>{if(!remote&&!fixed?.auto)stop()},300000)
     });
     p.on('disconnected',()=>{if(peer===p){ready=false;status('Service PeerJS déconnecté · nouvel essai automatique')}});
     p.on('error',e=>{
       if(peer!==p)return;
-      if(p.destroyed){stop();dialog.showModal();status('Service indisponible. Ferme puis réessaie.')}
+      if(p.destroyed||e.type==='unavailable-id'||(!ready&&!remote)){
+        const visible=dialog.open;
+        stop();
+        if(visible)dialog.showModal();
+        if(fixed?.auto)retryHost=setTimeout(resume,8000);
+        status(fixed?.auto?'Service indisponible · nouvel essai automatique':'Service indisponible. Ferme puis réessaie.')
+      }
       else if(!remote)status('Connexion interrompue. Vérifie Internet et le Wi-Fi.')
     });
     p.on('connection',c=>{
@@ -1840,7 +1864,7 @@ function tabletHost(game, execute,dmd=false) {
           status(dmd?'DMD connecté':'Scores connectés · démarrage vidéo');
           access.hide();$('#pairBtn').classList.add('connected');
           $('#pairBtn').textContent=dmd?'DMD connecté · Gérer':'Tablette connectée · Gérer';
-          $('#pairCode').hidden=true;dialog.close();$('#menu').hidden=true;
+          $('#pairCode').hidden=true;
           send(true);
           return
         }
@@ -1857,7 +1881,7 @@ function tabletHost(game, execute,dmd=false) {
         clearTimeout(limit);
         if(c!==remote)return;
         detach();if(dialog.open)access.show();status('Tablette déconnectée. Reconnexion en attente…');
-        clearTimeout(expiry);expiry=setTimeout(()=>{if(!remote)stop()},300000)
+        clearTimeout(expiry);expiry=setTimeout(()=>{if(!remote&&!fixed?.auto)stop()},300000)
       });
       c.on('error',()=>c.close())
     });
@@ -1871,7 +1895,12 @@ function tabletHost(game, execute,dmd=false) {
     },dmd?80:250)
   }
   $('#pairBtn').onclick=invite;
-  $('#pairStop').onclick=stop;
+  $('#pairStop').onclick=()=>{suspended=true;stop()};
+  $('#pairStop').textContent='Arrêter pour cette session';
+  addEventListener('pageshow',resume);
+  addEventListener('storage',e=>{if(e.key===slot||e.key===null){stop();resume()}});
+  addEventListener('online',resume);
+  document.addEventListener('visibilitychange',resume);
   $('#pairHide').onclick=()=>dialog.close();
   $('#pairCopy').onclick=async()=>{if(url)try{await navigator.clipboard.writeText(url);status('Lien privé copié')}catch{status('Utilise le QR code.')}};
   addEventListener('pagehide',stop);
