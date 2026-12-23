@@ -495,15 +495,15 @@ function schedule(){
  retry=setTimeout(()=>connectLED(device),Math.min(15000,1200*2**attempt++));
 }
 function reset(){
- levels=null;advanced.hidden=true;get('ledVersion').textContent='';
+ sceneId++;levels=null;advanced.hidden=true;get('ledVersion').textContent='';
  write=settings=null;btn.disabled=false;btn.textContent='Connecter Dartix LED';panel.disabled=true;status.textContent='Déconnecté · touche pour reconnecter';
 }
 function send(...bytes){
- const target=write;
+ const target=write,id=sceneId;
  if(!target)return Promise.resolve(false);
  const packet=new Uint8Array(6);packet.set(bytes);
  queue=queue.then(async()=>{
-  if(target!==write)return false;
+  if(target!==write||id!==sceneId)return false;
   try{await target.writeValueWithResponse(packet);return true}
   catch{if(target===write){device.gatt.disconnect();reset();schedule();status.textContent='Transmission interrompue · reconnexion…'}return false}
  });
@@ -589,24 +589,46 @@ get('applyLed').onclick=async()=>{
  });
 
 };
+let sceneId=0;
+function playLED(op,a=0){
+ const id=++sceneId;
+ // Firmware 1.2 restores the player's halo after each timed effect.
+ const steps=({
+  2:[[10,830],[2]],
+  3:[[3]], // two gold pulses
+  4:[[4,470],[13,1120],[4]],
+  5:[[5,400],[10,620],[5]],
+  6:[[6,790],[9,720],[6]],
+  9:[[9,1550],[13,1650],[9]],
+  13:[[13,2250],[9,1350],[13]]
+ })[op]||[[op]];
+ const target=write;
+ async function step(i){
+  if(id!==sceneId||!target||target!==write)return;
+  const [code,delay]=steps[i];
+  if(!await send(code,a)||id!==sceneId)return;
+  if(delay)setTimeout(()=>step(i+1),delay);
+ }
+ step(0)
+}
 for(const [title,op,a=0] of [['Repère rouge',11],['Secteur 20',12,20],['Joueur 1',1],['Joueur 2',1,1],['Simple 6',2,6],['Double 3',3,3],['Triple 20',4,20],['Centre 25',5],['Bull 50',6],['Raté',7],['Bust',8],['Victoire',9],['Rotation',10],['180',13],['Éteindre',0],['Reprendre',1,255]]){
  const el=document.createElement('button');el.type='button';el.textContent=title;
- el.onclick=()=>{paused=op===0;send(op,a===255?window.__fl?.g?.cur||0:a)};
+ el.onclick=()=>{paused=op===0;playLED(op,a===255?window.__fl?.g?.cur||0:a)};
  root.querySelector('.tilesLED').append(el)
 }
 window.dartixLight=d=>{
  if(!write){if(d.type==='gameStart'||d.type==='turn')reconnect();return}
  if(paused)return;
- if(d.type==='turn'||d.type==='gameStart')send(1,window.__fl?.g?.cur||0);
+ if(d.type==='turn'||d.type==='gameStart')playLED(1,window.__fl?.g?.cur||0);
  if(d.type==='dart'){
   const n=Number(d.num),m=Number(d.mult);
-  send(!m?7:n===25?m===2?6:5:m+1,n).then(ok=>{
+  playLED(!m?7:n===25?m===2?6:5:m+1,n);queue.then(ok=>{
    if(ok)status.textContent='Commande LED transmise · '+d.label
   });
  }
- if(d.type==='bust')send(8);
- if(d.type==='win')send(9);
- if(d.type==='turnEnd'&&d.total===180)send(13)
+ if(d.type==='bust')playLED(8);
+ if(d.type==='win')playLED(9);
+ if(d.type==='turnEnd'&&d.total===180)playLED(13)
 };
 })();
 </script>
