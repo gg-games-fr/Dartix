@@ -223,7 +223,36 @@ dialog::backdrop{background:#030119cc}nav{margin:6px 0}nav button{flex:1;padding
  }).catch(()=>{button.textContent='DMD indisponible';button.disabled=true})
 })();
 
-</script><script src="network.js?v=27"></script><script src="coin.js?r=3"></script><script src="vendor/peer.js"></script><script>const Party=(()=>{
+</script><script src="network.js?v=27"></script><script>(()=>{
+const style=document.createElement('style');
+style.textContent=`
+.ggView{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:4vmin;perspective:1200px;background:radial-gradient(ellipse at 50% 46%,#351056,#0c0824 52%,#030414);z-index:4;pointer-events:none;color:#b1edff;font:700 clamp(10px,2vmin,16px) system-ui;letter-spacing:.24em;text-align:center}
+.ggView[hidden]{display:none!important}
+.ggView:before{content:'';position:absolute;inset:0;opacity:.38;background:radial-gradient(#9cf 1px,transparent 1.4px) 0 0/71px 63px,radial-gradient(#ff69ed 1px,transparent 1.5px) 19px 31px/103px 95px;mask-image:radial-gradient(ellipse,black,transparent 85%)}
+.ggView:after{content:'';position:absolute;left:25%;right:25%;height:4%;bottom:9%;background:radial-gradient(ellipse,#ad43f590,transparent 67%);}
+
+.ggCoin{position:relative;aspect-ratio:1;width:min(42vmin,45vw,320px);transform-style:preserve-3d;will-change:transform;animation:ggRoll 2.8s linear infinite}
+figure .ggCoin{width:min(43vmin,36vw,300px)}
+.ggCoin i{position:absolute;inset:0;display:block;border-radius:50%;backface-visibility:hidden;background:#210634 url(gg.svg?r=2) center/100% no-repeat;box-shadow:0 0 16px #8e36ff55,inset 0 0 0 1px #fff3a7,inset 0 -4px 8px #240428a8,inset 0 4px 8px #fff7bf99;transform:translateZ(1px)}
+.ggCoin i+i{transform:rotateY(180deg) translateZ(1px)}
+.ggCoin:before{content:'';position:absolute;left:calc(50% - 1px);width:2px;inset-block:0;transform:rotateY(90deg);background:#ffd580}
+@keyframes ggRoll{from{transform:rotateZ(-4deg) rotateX(10deg) rotateY(-20deg)}to{transform:rotateZ(-4deg) rotateX(10deg) rotateY(340deg)}}
+main:has(.ggView),figure:has(.ggView){position:relative}
+@media(prefers-reduced-motion:reduce){.ggCoin{animation:none;will-change:auto}}
+`;
+document.head.append(style);
+let view;
+window.ggWait=on=>{
+ if(!on&&!view)return;
+ if(!view?.isConnected){
+  view=document.createElement('div');view.className='ggView';
+  view.innerHTML='<div class="ggCoin" aria-hidden="true"><i></i><i></i></div><span>GG GAMES  •  PRÉSENTE</span>';
+  (document.querySelector('figure')||document.querySelector('main')).append(view);
+ }
+ if(view.hidden===!!on)view.hidden=!on;
+};
+window.ggWaiting=()=>!!view?.isConnected&&!view.hidden;
+})();</script><script src="vendor/peer.js"></script><script>const Party=(()=>{
 const names=['Classique','Double ou rien','Fléchette en or','Joker','Chrono','Cible maudite','Zone interdite','Zone en or','Tour aveugle','Seconde chance','Tour inversé','Vol','Sabotage','Duel','Pari','Échange','Coup de pouce'];
 const levels=[0,1,1,1,2,2,1,1,2,1,3,2,3,3,2,3,2];
 const random=n=>Math.floor(Math.random()*n),pick=a=>a[random(a.length)];
