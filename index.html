@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 
-<title>Dartix V31.4 · Fléchettes</title>
+<title>Dartix V31.5 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -267,7 +267,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <div><h3>Jeu</h3><div class="tiles" id="segStart"><button class="tile" data-v="301">301</button><button class="tile" data-v="501">501</button><button class="tile" data-v="701">701</button></div></div>
       <div id="partySetup"><button id="options31">Mode · Classique</button><button id="preMenu">Réglages &amp; écrans</button></div>
 <dialog id="mode31"><form method="dialog">
-<h3>Dartix · V31.4</h3>
+<h3>Dartix · V31.5</h3>
 <p>Choisis ta variante</p>
 <select id="level31"><option value="0">Classique</option><option value="1">Pimenté · 6 événements</option><option value="2">Déjanté · 12 événements</option><option value="3">Chaos · 16 événements</option></select>
 <p>En mode festif, la roue tourne tous les 3 ou 4 tours après un premier passage de chacun. Elle s’arrête dès qu’un joueur atteint 40 ou moins. Le centre rouge donne un bouclier.</p>
@@ -289,7 +289,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
       <div class="row"><button id="guideLink" class="btn">Guide écrans</button></div>
-      <p class="muted"><span id="tfState">V31.4 · IA en préparation</span></p>
+      <p class="muted"><span id="tfState">V31.5 · IA en préparation</span></p>
       <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Journal avec photos avant/après</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
@@ -487,6 +487,13 @@ for(const [id,h,f] of [['day12',70,100],['night12',20,20]])get(id).onclick=()=>{
  master.value=40;halo.value=h;fx.value=f;preview12();status.textContent='Choix prêt · touche Enregistrer';
 };
 let device,write,settings,queue=Promise.resolve(),paused=false;
+let retry,attempt=0,connecting=false,manualOff=false;
+const memory='dartix.led.id';
+function schedule(){
+ clearTimeout(retry);
+ if(manualOff||!device||write||document.hidden||attempt>=6)return;
+ retry=setTimeout(()=>connectLED(device),Math.min(15000,1200*2**attempt++));
+}
 function reset(){
  levels=null;advanced.hidden=true;get('ledVersion').textContent='';
  write=settings=null;btn.disabled=false;btn.textContent='Connecter Dartix LED';panel.disabled=true;status.textContent='Déconnecté · touche pour reconnecter';
@@ -498,17 +505,28 @@ function send(...bytes){
  queue=queue.then(async()=>{
   if(target!==write)return false;
   try{await target.writeValueWithResponse(packet);return true}
-  catch{status.textContent='Échec de transmission. Reconnecte le bandeau.';return false}
+  catch{if(target===write){device.gatt.disconnect();reset();schedule();status.textContent='Transmission interrompue · reconnexion…'}return false}
  });
  return queue
 }
-btn.onclick=async()=>{
- if(write){device.gatt.disconnect();reset();return}
+btn.onclick=()=>{
+ if(write){
+  manualOff=true;clearTimeout(retry);localStorage.setItem(memory,'off');
+  device.gatt.disconnect();reset();return
+ }
+ connectLED(null)
+};
+async function connectLED(known){
+ if(connecting||write||known&&manualOff)return;
  if(!navigator.bluetooth){status.textContent='Ouvre Dartix en HTTPS dans Chrome sur Android et active le Bluetooth.';return}
- btn.disabled=true;
+ connecting=true;clearTimeout(retry);btn.disabled=true;
+ status.textContent=known?'Reconnexion Bluetooth…':'Sélectionne le bandeau';
  try{
-  device=await navigator.bluetooth.requestDevice({filters:[{services:[uid(1)]},{name:'Dartix LED'}],optionalServices:[uid(1)]});
-  device.addEventListener('gattserverdisconnected',reset,{once:true});
+  device=known||await navigator.bluetooth.requestDevice({filters:[{services:[uid(1)]},{name:'Dartix LED'}],optionalServices:[uid(1)]});
+  manualOff=false;
+  device.onGATTDisconnect&&device.removeEventListener('gattserverdisconnected',device.onGATTDisconnect);
+  device.onGATTDisconnect=ev=>{if(ev.target!==device||connecting)return;reset();schedule()};
+  device.addEventListener('gattserverdisconnected',device.onGATTDisconnect,{once:true});
   const server=await device.gatt.connect(),service=await server.getPrimaryService(uid(1));
   settings=await service.getCharacteristic(uid(3));
   const cfg=await settings.readValue();
@@ -526,11 +544,25 @@ btn.onclick=async()=>{
    halo.value=data.getUint8(0);fx.value=data.getUint8(1);preview12();
   }
   write=await service.getCharacteristic(uid(2));paused=false;
+  attempt=0;if(device.id)try{localStorage.setItem(memory,device.id)}catch{}
   btn.textContent='Déconnecter';status.textContent='Connecté · Dartix LED';panel.disabled=false;
   send(1,window.__fl?.g?.cur||0)
  }catch(e){if(device?.gatt.connected)device.gatt.disconnect();reset();status.textContent=e.name==='NotFoundError'?'Sélection annulée ou ESP32 introuvable.':'Connexion impossible. Vérifie le Bluetooth et les autorisations.'}
- finally{btn.disabled=false}
-};
+ finally{connecting=false;btn.disabled=false;if(known&&!write)schedule()}
+}
+async function reconnect(){
+ if(write||connecting||manualOff||document.hidden)return;
+ attempt=0;
+ if(device)return connectLED(device);
+ try{
+  const saved=localStorage.getItem(memory);
+  if(saved==='off'||!navigator.bluetooth?.getDevices)return;
+  const list=(await navigator.bluetooth.getDevices()).filter(d=>saved?d.id===saved:d.name==='Dartix LED');
+  if(list.length===1)connectLED(list[0]);
+ }catch{}
+}
+addEventListener('pageshow',reconnect);
+document.addEventListener('visibilitychange',reconnect);
 get('applyLed').onclick=async()=>{
  const n=+get('ledN').value,b=+get('ledB').value,o=+get('ledO').value;
  if([...panel.querySelectorAll('input')].some(i=>!i.reportValidity())||o>n){status.textContent='Vérifie les valeurs et la position du 20.';return}
@@ -562,14 +594,20 @@ for(const [title,op,a=0] of [['Repère rouge',11],['Secteur 20',12,20],['Joueur 
  el.onclick=()=>{paused=op===0;send(op,a===255?window.__fl?.g?.cur||0:a)};
  root.querySelector('.tilesLED').append(el)
 }
-addEventListener('flechettes',({detail:d})=>{
- if(!write||paused)return;
+window.dartixLight=d=>{
+ if(!write){if(d.type==='gameStart'||d.type==='turn')reconnect();return}
+ if(paused)return;
  if(d.type==='turn'||d.type==='gameStart')send(1,window.__fl?.g?.cur||0);
- if(d.type==='dart')send(!d.mult?7:d.num===25?d.mult===2?6:5:d.mult+1,d.num);
+ if(d.type==='dart'){
+  const n=Number(d.num),m=Number(d.mult);
+  send(!m?7:n===25?m===2?6:5:m+1,n).then(ok=>{
+   if(ok)status.textContent='Commande LED transmise · '+d.label
+  });
+ }
  if(d.type==='bust')send(8);
  if(d.type==='win')send(9);
  if(d.type==='turnEnd'&&d.total===180)send(13)
-});
+};
 })();
 </script>
 
@@ -580,7 +618,7 @@ addEventListener('flechettes',({detail:d})=>{
       <a style="color:var(--cy)" href="labo29/">Ouvrir Dartix Labo V29.2</a><button class="btn green" id="labExport">Exporter mes corrections</button>
       <p class="muted">Fichier JSON sans photo ni nom de joueur. Aucune transmission automatique.</p>
       <button class="btn" id="forget">Effacer les exemples</button>
-      <p class="muted">V31.4 · Comparatif dans Stats. Le modèle reste fixe, les corrections alimentent l’apprentissage local.</p>
+      <p class="muted">V31.5 · Comparatif dans Stats. Le modèle reste fixe, les corrections alimentent l’apprentissage local.</p>
     </div>
     <div class="set">
       <h3>Détection</h3>
@@ -1721,13 +1759,35 @@ function tabletHost(game, execute,dmd=false) {
     const old=peer;peer=null;detach();old?.destroy();
     $('#pairCode').replaceChildren();dialog.close()
   }
+  const slot='dartix.private.'+(dmd?'dmd':'score');
+  const keep=document.createElement('button');
+  keep.className='btn';keep.style.marginTop='8px';
+  const hint=document.createElement('p');
+  hint.style.cssText='font-size:13px;margin:6px;line-height:1.35';
+  $('#pairStop').before(keep,hint);
+  let fixed=null;
+  try{fixed=JSON.parse(localStorage.getItem(slot))}catch{}
+  function updateLink(){
+    keep.textContent=fixed?'Révoquer le lien privé':'Garder ce lien privé';
+    hint.textContent=fixed?'Sur cet écran distant, ouvre le lien et ajoute-le aux favoris. Réactive le partage ici à chaque session. Toute personne ayant le lien peut se connecter.':'Pour éviter le QR à chaque partie, garde ce lien puis ouvre-le en favori sur ton écran distant.';
+  }
+  updateLink();
+  keep.onclick=()=>{
+   if(fixed){
+    localStorage.removeItem(slot);fixed=null;updateLink();stop();return
+   }
+   if(!url){status('Attends la création du lien.');return}
+   const [id,secret]=url.split('#')[1].split('.');
+   try{localStorage.setItem(slot,JSON.stringify({id,secret}));fixed={id,secret};updateLink()}
+   catch{status('Stockage local indisponible')}
+  };
   function invite(){
     dialog.showModal();if(!remote)access.show();
     if(peer)return;
     status('Connexion au service d’appairage…');
     if(!window.Peer||!window.qrcode){status('Recharge Dartix dans Chrome avec Internet.');return}
-    key=crypto.randomUUID();
-    const p=peer=new Peer(crypto.randomUUID(),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
+    key=fixed?.secret||crypto.randomUUID();
+    const p=peer=new Peer(fixed?.id||crypto.randomUUID(),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
     p.on('open',id=>{
       if(peer!==p)return;
       ready=true;
@@ -1735,7 +1795,7 @@ function tabletHost(game, execute,dmd=false) {
       url=new URL(dmd?'v31/son.html?v=312':'v31/tablette.html?v=312',document.baseURI).href+'#'+id+'.'+key;
       const qr=qrcode(0,'M');qr.addData(url);qr.make();
       $('#pairCode').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
-      status('Scanne ce code avec la tablette sur le même Wi-Fi. Garde ce code privé.');
+      status(fixed?'Ouvre le favori privé sur ton écran.':'Copie le lien ou scanne le QR code. Garde ce lien privé.');
       expiry=setTimeout(()=>{if(!remote)stop()},300000)
     });
     p.on('disconnected',()=>{if(peer===p){ready=false;status('Service PeerJS déconnecté · nouvel essai automatique')}});
@@ -1814,6 +1874,7 @@ const saveCfg=()=>{try{localStorage.setItem('fl_cfg',JSON.stringify(cfg));}catch
    types : gameStart, dart, bust, turnEnd, turn, win.   Ou définir window.onFlechettes = fn. */
 function emit(type,data){
   const detail=Object.assign({type},data||{});
+  try{window.dartixLight?.(detail)}catch(e){console.warn(e)}
   try{window.dispatchEvent(new CustomEvent('flechettes',{detail}));}catch(e){}
   if(typeof window.onFlechettes==='function'){try{window.onFlechettes(detail);}catch(e){}}
 }
@@ -2133,13 +2194,13 @@ labStatus();
 let compare,worker,ready=false,serial29=0;
 function resetTF(){compare={requests:0,unavailable:0,auto:0,corrected:0,sent:0,ms:0}}
 resetTF();
-function tfText(){return 'V31.4 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
-function fallback29(){ready=false;$('#tfState').textContent='V31.4 · V28 seule'}
+function tfText(){return 'V31.5 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
+function fallback29(){ready=false;$('#tfState').textContent='V31.5 · V28 seule'}
 try{
  worker=new Worker(new URL('labo29/worker.js',document.baseURI));
  worker.onerror=fallback29;
  worker.onmessage=({data})=>{
-  if(data.ready){ready=true;$('#tfState').textContent='V31.4 · IA prête';return}
+  if(data.ready){ready=true;$('#tfState').textContent='V31.5 · IA prête';return}
   if(det.pending?.job===data.id)det.pending.ai=data
  }
 }catch{fallback29()}
@@ -2274,7 +2335,7 @@ function registerDart(d,saveImpact){
   const r=addDart(g,d);
   beep(d.mult===3?1320:d.mult===2?1100:880);try{navigator.vibrate&&navigator.vibrate(35);}catch(e){}
   if(t.e!==8)say(dartSpeech(d.num,d.mult),true);
-  if(saveImpact)g.turnDarts[g.turnDarts.length-1].rec=d.rec=saveImpact();
+  if(saveImpact)try{g.turnDarts[g.turnDarts.length-1].rec=d.rec=saveImpact()}catch(e){console.warn('Enregistrement indisponible',e)}
   emit('dart',{player:g.players[g.cur].name,label:dartLabel(d.num,d.mult),num:d.num,mult:d.mult,score:r.sc,remaining:g.players[g.cur].remaining,x:d.bx,y:d.by});
   afterChange(r.events);render();
 }
@@ -2316,14 +2377,20 @@ function announceReady(){
 function boardState(){
  const {idx,w,curA:C,empty:E,ref:R}=P;
  if(!E||!idx.length)return null;
- let dc=0,dr=0;
- for(let j=0;j<idx.length;j+=11){const i=idx[j];dc+=C[i]-E[i];dr+=R[i]-E[i]}
- dc/=Math.ceil(idx.length/11);dr/=Math.ceil(idx.length/11);
+ // Compensate exposure and contrast drift relative to the empty board.
+ let count=0,x=0,xx=0,y=0,z=0,xy=0,xz=0;
+ for(let j=0;j<idx.length;j+=7){
+  const i=idx[j],v=E[i];count++;x+=v;xx+=v*v;y+=C[i];z+=R[i];xy+=v*C[i];xz+=v*R[i]
+ }
+ const variance=xx-x*x/count;
+ const gain=v=>variance>count*100?Math.max(.7,Math.min(1.35,v/variance)):1;
+ const gc=gain(xy-x*y/count),gr=gain(xz-x*z/count);
+ const dc=(y-gc*x)/count,dr=(z-gr*x)/count;
  let marks=0,left=0,restored=0;
  const err=Math.max(24,P.minA*.55);
  for(const i of idx){
   if(i<2*w||i>=E.length-2*w||i%w<2||i%w>=w-2)continue;
-  const a=R[i]-dr,b=C[i]-dc,v=E[i];
+  const a=(R[i]-dr)/gr,b=(C[i]-dc)/gc,v=E[i];
   if(Math.abs(a-v)<30&&Math.abs(b-v)<30)continue;
   const lo=Math.min(v,E[i-2],E[i+2],E[i-w*2],E[i+w*2]);
   const hi=Math.max(v,E[i-2],E[i+2],E[i-w*2],E[i+w*2]);
@@ -2410,6 +2477,7 @@ function editDart(i,d){
   const darts=g.turnDarts.map(x=>({...x}));
   if(d===null)darts.splice(i,1);else darts[i]={num:d.num,mult:d.mult,manual:true,onBoard:darts[i].onBoard,rec:darts[i].rec};
   const evs=recomputeTurn(g,darts);
+  if(d)window.dartixLight?.({type:'dart',num:d.num,mult:d.mult,label:dartLabel(d.num,d.mult)});
   afterChange(evs);render();
 }
 
@@ -2643,6 +2711,14 @@ function handleSettled(){
   if(det.automatic&&fine&&!central&&score.num){
     const [fx,fy]=applyH(P.Hinv,fine[0]+.5+cfg.tipDx,fine[1]+.5+cfg.tipDy);
     const alt=scoreFromBoard(fx,fy);
+    const outerRisk=Math.abs(score.r-RING.dOut)<1.5;
+    const split=(alt.num!==score.num||alt.mult!==score.mult)&&Math.hypot(fx-x,fy-y)>1.5;
+    const sectorEdge=score.r*Math.asin(Math.min(1,Math.abs(Math.cos(10*Math.atan2(x,-y)))))/10;
+    if(outerRisk||split&&Math.hypot(fx-x,fy-y)<=5||
+       sectorEdge<Math.min(2,score.r*Math.PI/120)&&alt.num===score.num&&Math.hypot(fx-x,fy-y)>15){
+      rememberFrame(C,true);recReview('fil',res);
+      checkCenter(res.tip[0],res.tip[1],split?alt:null);return
+    }
     const conflict=(alt.num!==score.num||alt.mult!==score.mult)&&
       Math.hypot(fine[0]-res.tip[0],fine[1]-res.tip[1])>P.w*.06;
     const step=Math.PI/10,angle=Math.atan2(x,-y);
@@ -2829,6 +2905,9 @@ function tick(){
   const now=performance.now();
   if(det.automatic&&!g.over){
     if(!aligned()){
+      if(det.awaiting==='clear'&&now-(det.lastRealign||0)>500){
+       det.lastRealign=now;det.needFull=true;
+      }
       det.clearSince=0;
       det.pending=null;det.had=false;
       if(!det.lostSince)det.lostSince=now;
