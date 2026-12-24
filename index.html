@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 
-<title>Dartix V31.6 · Fléchettes</title>
+<title>Dartix V32 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -267,7 +267,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <div><h3>Jeu</h3><div class="tiles" id="segStart"><button class="tile" data-v="301">301</button><button class="tile" data-v="501">501</button><button class="tile" data-v="701">701</button></div></div>
       <div id="partySetup"><button id="options31">Mode · Classique</button><button id="preMenu">Réglages &amp; écrans</button></div>
 <dialog id="mode31"><form method="dialog">
-<h3>Dartix · V31.6</h3>
+<h3>Dartix · V32</h3>
 <p>Choisis ta variante</p>
 <select id="level31"><option value="0">Classique</option><option value="1">Pimenté · 6 événements</option><option value="2">Déjanté · 12 événements</option><option value="3">Chaos · 16 événements</option></select>
 <p>En mode festif, la roue tourne tous les 3 ou 4 tours après un premier passage de chacun. Elle s’arrête dès qu’un joueur atteint 40 ou moins. Le centre rouge donne un bouclier.</p>
@@ -289,7 +289,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
       <div class="row"><button id="guideLink" class="btn">Guide écrans</button></div>
-      <p class="muted"><span id="tfState">V31.6 · IA en préparation</span></p>
+      <p class="muted"><span id="tfState">V32 · IA en préparation</span></p>
       <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Journal avec photos avant/après</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
@@ -643,7 +643,7 @@ window.dartixLight=d=>{
       <a style="color:var(--cy)" href="labo29/">Ouvrir Dartix Labo V29.2</a><button class="btn green" id="labExport">Exporter mes corrections</button>
       <p class="muted">Fichier JSON sans photo ni nom de joueur. Aucune transmission automatique.</p>
       <button class="btn" id="forget">Effacer les exemples</button>
-      <p class="muted">V31.6 · Comparatif dans Stats. Le modèle reste fixe, les corrections alimentent l’apprentissage local.</p>
+      <p class="muted">V32 · Comparatif dans Stats. Les corrections près du même fil sont comparées sur ce téléphone. Trois exemples concordants et une seconde mesure permettent de départager deux simples.</p>
     </div>
     <div class="set">
       <h3>Détection</h3>
@@ -2137,10 +2137,37 @@ function saveExample(id,d){
   if(d&&d.num>0)samples.push({...shot.features,id,num:d.num,mult:d.mult});
   samples=samples.slice(-400);persist()
 }
+// Compare impacts on the same side of one wire, within one simple bed.
+function wireVote(f,history){
+ const s=scoreFromBoard(f.x,f.y),i=ORDER.indexOf(s.num);
+ if(i<0||s.mult!==1||s.r<35||f.source!==dartLabel(s.num,1)||
+    Math.min(...[RING.tIn,RING.tOut,RING.dIn].map(v=>Math.abs(s.r-v)))<3)return null;
+ const side=p=>Math.sin(Math.atan2(p.x,-p.y)-i*Math.PI/10);
+ const dir=Math.sign(side(f)),neighbor=ORDER[(i+dir+20)%20];
+ const dist=p=>Math.hypot(p.x,p.y)*Math.sin(Math.PI/20-Math.asin(dir*side(p)));
+ if(dist(f)>5)return null;
+ const near=history.filter(p=>{
+   if(p.source!==f.source||!(Math.abs(f.aspect-p.aspect)<.025&&Math.abs(f.width-p.width)<.035&&Math.abs(f.tilt-p.tilt)<.06))return false;
+   const q=scoreFromBoard(p.x,p.y);
+   return q.num===s.num&&q.mult===1&&(q.r<RING.tIn)===(s.r<RING.tIn)&&Math.abs(q.r-s.r)<=35&&
+    side(p)*dir>0&&Math.abs(dist(p)-dist(f))<=3;
+ }).slice(-8);
+ if(near.length<3||new Set(near.map(p=>p.id)).size!==near.length||
+    !near.every(p=>p.num===neighbor&&p.mult===1))return null;
+ return {num:neighbor,mult:1,count:near.length};
+}
+function wireChoice(x,y,score){
+ if(!enabled||!det.automatic||src.type!=='camera'||score.mult!==1||score.num===25||!samples.length)return null;
+ return wireVote(featuresFor(x,y,score),samples);
+}
+function wireConfirm(vote,alt,stable,distance){
+ return stable&&vote&&alt?.num===vote.num&&alt.mult===1&&distance<=5?alt:null;
+}
 function guess(id){
   const shot=captures.get(id);
   if(!enabled||!shot||samples.some(s=>s.id===id))return null;
   const f=shot.features;
+  const vote=wireVote(f,samples);if(vote)return vote;
   const compatible=samples.filter(s=>s.source===f.source&&
     Math.abs(f.aspect-s.aspect)<.025&&Math.abs(f.width-s.width)<.05&&
     Math.abs(f.tilt-s.tilt)<.08);
@@ -2245,13 +2272,13 @@ labStatus();
 let compare,worker,ready=false,serial29=0;
 function resetTF(){compare={requests:0,unavailable:0,auto:0,corrected:0,sent:0,ms:0}}
 resetTF();
-function tfText(){return 'V31.6 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
-function fallback29(){ready=false;$('#tfState').textContent='V31.6 · V28 seule'}
+function tfText(){return 'V32 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
+function fallback29(){ready=false;$('#tfState').textContent='V32 · V28 seule'}
 try{
  worker=new Worker(new URL('labo29/worker.js',document.baseURI));
  worker.onerror=fallback29;
  worker.onmessage=({data})=>{
-  if(data.ready){ready=true;$('#tfState').textContent='V31.6 · IA prête';return}
+  if(data.ready){ready=true;$('#tfState').textContent='V32 · IA prête';return}
   if(det.pending?.job===data.id)det.pending.ai=data
  }
 }catch{fallback29()}
@@ -2820,8 +2847,12 @@ function handleSettled(){
     const outerRisk=Math.abs(score.r-RING.dOut)<1.5;
     const split=(alt.num!==score.num||alt.mult!==score.mult)&&Math.hypot(fx-x,fy-y)>1.5;
     const sectorEdge=score.r*Math.asin(Math.min(1,Math.abs(Math.cos(10*Math.atan2(x,-y)))))/10;
-    if(outerRisk||split&&Math.hypot(fx-x,fy-y)<=5||
-       sectorEdge<Math.min(2,score.r*Math.PI/120)&&alt.num===score.num&&Math.hypot(fx-x,fy-y)>15){
+    // A close disagreement used to exit before local learning ran.
+    const distance=Math.hypot(fx-x,fy-y);
+    const verified=split&&wireConfirm(wireChoice(x,y,score),alt,stable,distance);
+    if(verified)learned=verified;
+    if(!verified&&(outerRisk||split&&Math.hypot(fx-x,fy-y)<=5||
+       sectorEdge<Math.min(2,score.r*Math.PI/120)&&alt.num===score.num&&Math.hypot(fx-x,fy-y)>15)){
       rememberFrame(C,true);recReview('fil',res);
       checkCenter(res.tip[0],res.tip[1],split?alt:null);return
     }
@@ -2832,7 +2863,7 @@ function handleSettled(){
     const ringDist=Math.min(...[RING.tIn,RING.tOut,RING.dIn,RING.dOut].map(r=>Math.abs(score.r-r)));
     const limited=res.diff.cnt<P.minA*15;
     const doubtful=edge<=Math.min(3,score.r*Math.PI/360)&&wireDoubt(x,y,score.r);
-    if(doubtful||conflict||limited&&(edge<1.2||ringDist<1.5)){
+    if(!verified&&(doubtful||conflict||limited&&(edge<1.2||ringDist<1.5))){
       if(doubtful){
         rememberFrame(C,true);recReview('fil',res);
         checkCenter(res.tip[0],res.tip[1]);return;
@@ -3683,6 +3714,8 @@ function checkCenter(u,v,alt=null){
     const offer=({num,mult})=>{
       if(num&&num!==25)choices.set(mult*100+num,[num,mult]);
     };
+    const vote=reviewShot&&wireChoice(x,y,reviewShot.raw);
+    if(vote)offer(vote);
     if(alt)offer(alt);
     for(const a of [angle,angle-.315,angle+.315]){
       const r=Math.max(radius,RING.outer+1);
@@ -3695,6 +3728,10 @@ function checkCenter(u,v,alt=null){
     for(const [num,mult] of choices.values()){
       const btn=document.createElement('button');btn.className='btn';
       btn.textContent=['','S','D','T'][mult]+num;
+      if(vote&&vote.num===num&&mult===1){
+        btn.classList.add('green');
+        $('#centralCheck h3').textContent='Suggestion locale · '+btn.textContent;
+      }
       btn.onclick=()=>{
         $('#centralCheck').hidden=true;det.confirming=false;
         kp.index=null;commitKp({num,mult});
