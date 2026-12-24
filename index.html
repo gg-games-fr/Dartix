@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 
-<title>Dartix V32 · Fléchettes</title>
+<title>Dartix V33 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -235,7 +235,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
     .banner.cl{border-color:var(--mg);box-shadow:0 0 16px rgba(255,62,165,.5),inset 0 0 18px rgba(255,62,165,.14)}.banner.cl .m{color:var(--mg);text-shadow:0 0 10px var(--mg)}
     .banner.off .m{color:var(--muted);text-shadow:none}
     </style>
-    <div id="stageWrap"><canvas id="stage"></canvas><div id="camTag"></div></div>
+    <div id="stageWrap"><canvas id="stage"></canvas><span id="micBadge" hidden style="position:absolute;left:8px;top:8px;z-index:5;pointer-events:none;background:#071019ed;color:#76ffd5;font:600 12px system-ui;padding:5px 8px;border-radius:12px"></span><div id="camTag"></div></div>
     <div class="row" id="framing" style="justify-content:center;gap:8px;margin:6px 0">
       <button class="btn" id="centerView" style="padding:6px 10px">Recentrer</button>
           <span class="dpad" style="margin:0"><button id="panL" aria-label="Gauche">◀︎</button><button id="panU" aria-label="Haut">▲</button><button id="panD" aria-label="Bas">▼</button><button id="panR" aria-label="Droite">▶︎</button></span>
@@ -267,7 +267,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <div><h3>Jeu</h3><div class="tiles" id="segStart"><button class="tile" data-v="301">301</button><button class="tile" data-v="501">501</button><button class="tile" data-v="701">701</button></div></div>
       <div id="partySetup"><button id="options31">Mode · Classique</button><button id="preMenu">Réglages &amp; écrans</button></div>
 <dialog id="mode31"><form method="dialog">
-<h3>Dartix · V32</h3>
+<h3>Dartix · V33</h3>
 <p>Choisis ta variante</p>
 <select id="level31"><option value="0">Classique</option><option value="1">Pimenté · 6 événements</option><option value="2">Déjanté · 12 événements</option><option value="3">Chaos · 16 événements</option></select>
 <p>En mode festif, la roue tourne tous les 3 ou 4 tours après un premier passage de chacun. Elle s’arrête dès qu’un joueur atteint 40 ou moins. Le centre rouge donne un bouclier.</p>
@@ -289,7 +289,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
       <div class="row"><button id="guideLink" class="btn">Guide écrans</button></div>
-      <p class="muted"><span id="tfState">V32 · IA en préparation</span></p>
+      <p class="muted"><span id="tfState">V33 · IA en préparation</span></p>
       <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Journal avec photos avant/après</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
@@ -454,6 +454,14 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
 #ledBox p{margin:9px 0}#ledBox #ledMsg{color:#ffd47d}
 .gold #ledBox{background:#1b1915;border-color:#bc9659}.gold #ledBox summary{color:#ffdc95}.gold #ledBox button,.gold #ledBox select,.gold #ledBox input{background:#30271c;border-color:#be9e64}
 </style>
+<div style="border:1px solid #6f9aad;padding:10px;border-radius:12px;margin:6px auto;font:14px/1.35 system-ui">
+<label class="chk"><input type="checkbox" id="mic33" autocomplete="off"> Commandes vocales · français</label>
+<small id="micInfo" aria-live="polite">Micro désactivé</small>
+<details><summary>Exemples et confidentialité</summary>
+« Correction vingt » remplace le dernier lancer. « Ajoute raté » compte un nouveau zéro. « Annule » supprime le dernier lancer. « Suivant » termine le tour. « Valide » accepte le score indiqué pendant une vérification. Pour 50, dis « plein centre ».
+</details>
+<small>En jeu, Chrome peut transmettre ta voix à son service de reconnaissance. Activation pour cette session.</small>
+<label class="chk"><input type="checkbox" id="miss33" checked> Ratés automatiques · expérimental</label></div>
 <details id="ledBox"><summary>Éclairage LED · Bluetooth · V1.2</summary>
 <p id="ledMsg" role="status">Allume ton ESP32, puis sélectionne Dartix LED.</p>
 <button type="button" id="linkLed">Connecter Dartix LED</button>
@@ -643,7 +651,7 @@ window.dartixLight=d=>{
       <a style="color:var(--cy)" href="labo29/">Ouvrir Dartix Labo V29.2</a><button class="btn green" id="labExport">Exporter mes corrections</button>
       <p class="muted">Fichier JSON sans photo ni nom de joueur. Aucune transmission automatique.</p>
       <button class="btn" id="forget">Effacer les exemples</button>
-      <p class="muted">V32 · Comparatif dans Stats. Les corrections près du même fil sont comparées sur ce téléphone. Trois exemples concordants et une seconde mesure permettent de départager deux simples.</p>
+      <p class="muted">V33 · Comparatif dans Stats. Les corrections près du même fil sont comparées sur ce téléphone. Trois exemples concordants et une seconde mesure permettent de départager deux simples.</p>
     </div>
     <div class="set">
       <h3>Détection</h3>
@@ -1749,11 +1757,13 @@ function tabletHost(game, execute,dmd=false) {
     if(text!==last){last=text;revision++}
     return {...state,revision}
   }
-  let lastSent=0,sentRevision=-1;
+  let lastSent=0,sentRevision=-1,lastMic=false;
   function send(force=false){
     if(!remote?.open)return;
     const before=revision,state=snapshot();
-    if(force||before!==revision||Date.now()-lastSent>3500){if(dmd&&(force||sentRevision!==revision)){
+    const mic=!dmd&&!!window.dartixListening;
+    if(force||lastMic!==mic||before!==revision||Date.now()-lastSent>3500){
+      lastMic=mic;if(!dmd)state.mic=mic;if(dmd&&(force||sentRevision!==revision)){
       sentRevision=revision;
     }
     remote.send(state);lastSent=Date.now()}
@@ -1934,6 +1944,7 @@ function emit(type,data){
 let actx=null;
 function beep(f=880,d=.08){try{actx=actx||new(window.AudioContext||window.webkitAudioContext)();const o=actx.createOscillator(),gn=actx.createGain();o.frequency.value=f;gn.gain.value=.08;o.connect(gn);gn.connect(actx.destination);o.start();o.stop(actx.currentTime+d);}catch(e){}}
 function say(t,priority=false){if(!cfg.voice||!('speechSynthesis' in window))return;try{
+  mic33.pause();
   if(priority&&(speechSynthesis.pending||speechSynthesis.speaking))speechSynthesis.cancel();
   const u=new SpeechSynthesisUtterance(t);u.lang='fr-FR';u.rate=1.18;
   const local=speechSynthesis.getVoices?.().find(v=>v.localService&&/^fr[-_]FR$/i.test(v.lang));
@@ -2272,13 +2283,13 @@ labStatus();
 let compare,worker,ready=false,serial29=0;
 function resetTF(){compare={requests:0,unavailable:0,auto:0,corrected:0,sent:0,ms:0}}
 resetTF();
-function tfText(){return 'V32 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
-function fallback29(){ready=false;$('#tfState').textContent='V32 · V28 seule'}
+function tfText(){return 'V33 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
+function fallback29(){ready=false;$('#tfState').textContent='V33 · V28 seule'}
 try{
  worker=new Worker(new URL('labo29/worker.js',document.baseURI));
  worker.onerror=fallback29;
  worker.onmessage=({data})=>{
-  if(data.ready){ready=true;$('#tfState').textContent='V32 · IA prête';return}
+  if(data.ready){ready=true;$('#tfState').textContent='V33 · IA prête';return}
   if(det.pending?.job===data.id)det.pending.ai=data
  }
 }catch{fallback29()}
@@ -2389,6 +2400,7 @@ function startGame(){
   say(`Partie de ${cfg.start}. ${g.players[0].name}, à toi.`);
 }
 function rememberFrame(frame,detailReady=false){
+  det.flight=null;
   det.probe=null;det.weak=false;det.review=false;
   P.boundsReady=false;P.ref.set(frame);
   if(!det.automatic)return;
@@ -2702,6 +2714,11 @@ function handleSettled(){
         res.status='dart';res.tip=line.slice(0,2);res.side=true;res.recovered=true;
       }
     }
+  }
+  // Refuser une occultation large et dense autour de la pointe présumée.
+  if(det.automatic&&res.status==='dart'&&res.tip&&broadCover(C,P.ref,P.w,P.h,res.tip,res.diff.delta)){
+    det.pending=null;det.flight=null;det.had=true;det.lastMotion=performance.now();
+    return;
   }
   det.last=res;
   if(det.oscillating&&(!res.side||res.status!=='dart'||!res.fine||
@@ -3033,6 +3050,98 @@ function boardVibration(){
   return dark>Math.max(45,P.minA*.65)&&dark+light<max&&dark>light&&
     common>.65*Math.max(previous,dark)&&unstable<Math.max(idx.length*.003,dark*.48);
 }
+// Test local : suivre une pointe visible avant que le mouvement ne disparaisse.
+function trackMiss(now,frame){
+ const prior=det.flight;
+ if(!$("#miss33").checked||!det.automatic||cfg.mode!=='droite'||det.awaiting!=='dart'||det.skip||det.oscillating||
+    g.over||g.turnEnded||det.review||now<det.missUntil){det.flight=null;return false}
+ if(prior?.frame===frame)return false;
+ const {curA:C,ref:R,idxA:area,w,h}=P;
+ let a=prior&&prior.turn===g.turnDarts&&prior.n===g.turnDarts.length&&now-prior.last<260?prior:null;
+ det.flight=null;
+ let dark=0,light=0,restored=0;
+ for(let j=0;j<area.length;j+=4){
+   const k=area[j],d=C[k]-R[k];
+   if(Math.abs(d)>38&&P.empty&&Math.abs(R[k]-P.empty[k])>32&&Math.abs(C[k]-P.empty[k])<20)restored++;
+   if(d< -38)dark++;else if(d>38)light++;
+ }
+ let stuck=false;
+ if(a&&dark+light<Math.max(10,a.mass*.055)&&now-a.start<650){
+   a.clear++;a.last=now;a.frame=frame;
+   if(a.clear<3){det.flight=a;return false}
+   if(a.duration>260)return false;
+ }else{
+   if(dark+light<130||restored>(dark+light)*.25||dark+light>Math.min(2400,area.length*.018))return false;
+   shiftInto(P.g,P.detail,det.sx,det.sy);
+   const line=sideTip(P.detail,P.detailRef,w,h,P.bx,0);
+   if(!line||line[4]<36)return false;
+   const [u,v,m,b]=line;
+   // Long shaft behind a narrow tip, no large occlusion elsewhere.
+   let shaft=0,off=0;
+   if(!clearPoint(P.detail,P.detailRef,w,h,line,0)){
+     // Sur noir, vérifier le fût et son arrêt, sans supposer la couleur du fond.
+     let body=0,beyond=0;
+     if(u<80||u>w-20||v<25||v>h-25)return false;
+     for(let dx=-65;dx<=16;dx++){
+       const k=Math.round(m*(u+dx)+b)*w+u+dx;
+       let n=0;
+       for(let j=-10;j<=10;j++)if(Math.abs(P.detailRef[k+j*w]-P.detail[k+j*w])>36)n++;
+       if(dx<0&&n>=4&&n<=17)body++;
+       if(dx>=4&&n>=4)beyond++;
+     }
+     if(body<25||beyond>2)return false;
+   }
+   for(let x=u-95;x<u-15;x++){
+     if(x<0)continue;
+     const k=Math.round(m*x+b)*w+x;
+     let hits=0;
+     for(let j=-7;j<=7;j++)if(Math.abs(P.detailRef[k+j*w]-P.detail[k+j*w])>30)hits++;
+     if(hits>=3)shaft++;
+   }
+   for(let j=0;j<area.length;j+=4){
+     const k=area[j],x=k%w;
+     if(Math.abs(C[k]-R[k])>38&&(x>u+10||x<u-320||Math.abs((k-x)/w-m*x-b)>32))off++;
+   }
+   if(shaft<30||off>(dark+light)*.12)return false;
+   const [x,y]=applyH(P.Hinv,u+.5+cfg.tipDx,v+.5+cfg.tipDy),r=Math.hypot(x,y);
+   if(!(r<=245))return false;
+   if(!a||a.clear||Math.hypot(u-a.u,v-a.v)>3){
+     det.flight={turn:g.turnDarts,n:g.turnDarts.length,u,v,x,y,frame,start:now,last:now,duration:0,mass:dark+light,clear:0,count:1};
+     return false
+   }
+   a.frame=frame;a.duration=now-a.start;a.last=now;a.count++;
+   if(r<177||Math.hypot(a.x,a.y)<177||a.duration<270||a.count<3){det.flight=a;return false}
+   const axis=sideTip(C,R,w,h,P.bx,0);
+   if(!axis||Math.hypot(axis[0]-u,axis[1]-v)>5||
+     !(Math.hypot(...applyH(P.Hinv,axis[0]+.5+cfg.tipDx,axis[1]+.5+cfg.tipDy))>174))return false;
+   stuck=true;
+ }
+ det.missUntil=now+450;det.pending=null;det.had=false;det.mode='idle';det.probe=null;
+ if(stuck)rememberFrame(C,true);
+ rec.review=null;
+ registerDart({num:0,mult:0,onBoard:stuck,...(stuck?{bx:a.x,by:a.y}:{})},()=>{
+   const after=recShot(),id=recAdd({before:rec.ref,after,det:{status:stuck?'outside':'bounce',raw:[a.u,a.v]},detected:{num:0,mult:0}});
+   rec.ref=after;return id
+ });
+ return true
+}
+function broadCover(cur,ref,w,h,[x,y],delta){
+ for(let ox=-144;ox<=0;ox+=24){
+   const u=Math.round(x)+ox;
+   if(u<0||u+48>=w)continue;
+   for(let oy=-48;oy<=0;oy+=24){
+     const v=Math.round(y)+oy;
+     if(v<0||v+48>=h)continue;
+     let hits=0;
+     for(let j=0;j<48;j+=3)for(let i=0;i<48;i+=3){
+       const k=(v+j)*w+u+i;
+       if(Math.abs(cur[k]-ref[k]-delta)>38)hits++;
+     }
+     if(hits>=215)return true;
+   }
+ }
+ return false
+}
 function tick(){
   if((g?.turnEnded&&det.awaiting!=='clear')||locked31()||det.confirming||!$('#kp').hidden)return;
   if(screen!=='game'||src.type!=='camera'||!P.idx||!g)return;
@@ -3042,6 +3151,7 @@ function tick(){
   const now=performance.now();
   if(det.automatic&&!g.over){
     if(!aligned()){
+      det.flight=null;
       if(det.awaiting==='clear'&&now-(det.lastRealign||0)>500){
        det.lastRealign=now;det.needFull=true;
       }
@@ -3072,6 +3182,7 @@ function tick(){
       P.prevA.set(P.curA);renderStatus();return;
     }
   }else if(!g.onBoard)det.clearSince=0;
+  if(trackMiss(now,video.currentTime)){P.prevA.set(P.curA);renderStatus();return}
   const need=det.automatic?180:650;
   if(det.automatic&&!det.had&&!g.over&&!g.turnEnded&&det.awaiting==='dart'&&fr<=thr) persistentChange(now);
   if(fr>thr){det.weak=false;det.probe=null;det.pending=null;det.lastMotion=now;det.had=true;}
@@ -3715,6 +3826,7 @@ function checkCenter(u,v,alt=null){
       if(num&&num!==25)choices.set(mult*100+num,[num,mult]);
     };
     const vote=reviewShot&&wireChoice(x,y,reviewShot.raw);
+    if(!vote&&reviewShot?.raw.num&&$('#mic33').checked)$('#centralCheck h3').textContent='Valide · '+dartLabel(reviewShot.raw.num,reviewShot.raw.mult);
     if(vote)offer(vote);
     if(alt)offer(alt);
     for(const a of [angle,angle-.315,angle+.315]){
@@ -3831,6 +3943,107 @@ if(window.tabletHost)window.stopTablet=tabletHost(()=>{
   if(state.check){det.confirming=false;$('#centralCheck').hidden=true}
   if(add){kp.index=null;commitKp({num,mult})}else editDart(i,{num,mult});
 });
+// V33 — une seule instruction complète par prise de parole.
+function parseVoice(text){
+ const t=text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-.,!?;:’']/g,' ').trim().replace(/\s+/g,' ');
+ if(['annule','suivant','valide'].includes(t))return {action:t};
+ const m=/^(correction|ajoute) (?:(simple|double|triple) )?(.+)$/.exec(t);
+ if(!m)return;
+ const [,action,kind,v]=m;
+ if(!kind){
+  if(['rate','zero','0'].includes(v))return {action,num:0,mult:0};
+  if(['plein centre','bull','bullseye','50','cinquante'].includes(v))return {action,num:25,mult:2};
+  if(['25','vingt cinq'].includes(v))return {action,num:25,mult:1};
+ }
+ const num=/^([1-9]|1\d|20)$/.test(v)?Number(v):'un,deux,trois,quatre,cinq,six,sept,huit,neuf,dix,onze,douze,treize,quatorze,quinze,seize,dix sept,dix huit,dix neuf,vingt'.split(',').indexOf(v)+1;
+ if(num)return {action,num,mult:kind==='triple'?3:kind==='double'?2:1};
+}
+function voiceAction(cmd){
+ if(!cmd)return toast('Commande non reconnue');
+ const {action,num,mult}=cmd,n=g.turnDarts.length;
+ const check=det.confirming&&!$('#centralCheck').hidden;
+ if(check){
+   if(action==='valide'){
+     if(!reviewShot?.raw.num)return toast('Précise le score avec « Correction »');
+     const vote=wireChoice(reviewShot.x,reviewShot.y,reviewShot.raw);
+     cmd=vote||reviewShot.raw;
+   }else if(!['correction','ajoute'].includes(action))return toast('Impact à vérifier');
+   if(n>=3||g.turnEnded)return;
+   det.confirming=false;$('#centralCheck').hidden=true;
+   kp.index=null;commitKp({num:cmd.num,mult:cmd.mult});return
+ }
+ if(action==='valide')return toast('Aucun impact à valider');
+ if(action==='suivant'){if(n)onNext();else toast('Aucun lancer');return}
+ if(action==='ajoute'){
+   if(n>=3||g.turnEnded||det.pending||det.had)return toast('Attends la fin de l’analyse ou du tour');
+   kp.index=null;commitKp({num,mult});return
+ }
+ if(!n)return toast('Aucun lancer à modifier');
+ if(action==='annule'){
+   editDart(n-1,null);toast('Dernier lancer annulé');return
+ }
+ editDart(n-1,{num,mult});
+ if(!g.over&&!g.bust&&g.party.turn?.e!==8&&!g.turnEnded)say(dartSpeech(num,mult),true);
+ toast('Correction · '+dartLabel(num,mult))
+}
+const mic33=(()=>{
+ const API=window.SpeechRecognition||window.webkitSpeechRecognition;
+ const toggle=$('#mic33'),label=$('#micInfo'),badge=$('#micBadge');
+ let current=null,next=0,errors=0,loop,live=false;
+ function state(on,msg){
+   live=on;window.dartixListening=on;
+   badge.hidden=!toggle.checked||screen!=='game';badge.textContent=on?'🎙 Écoute':'🎙 Pause';
+   label.textContent=msg;
+ }
+ function pause(){
+   const old=current;current=null;
+   if(old)try{old.abort()}catch{}
+   if(toggle.checked)state(false,'En pause · écoute pendant le jeu');
+ }
+ function disable(msg){
+   pause();toggle.checked=false;clearInterval(loop);state(false,msg);
+ }
+ function allowed(){
+   return toggle.checked&&!document.hidden&&screen==='game'&&g&&!g.over&&!locked31()&&!det.switched&&
+     $('#menu').hidden&&$('#stats').hidden&&$('#kp').hidden&&!document.querySelector('dialog[open]')&&
+     !window.speechSynthesis?.speaking&&!window.speechSynthesis?.pending;
+ }
+ const stamp=()=>[g.cur,g.turnDarts.length,g.turnEnded,det.confirming,g.turnDarts.map(d=>d.num+'x'+d.mult).join()].join('/');
+ function poll(){
+   if(!allowed()){if(current)pause();return}
+   if(current||Date.now()<next)return;
+   const r=current=new API();r.lang='fr-FR';r.continuous=false;r.interimResults=false;
+   const turn=g.turnDarts;let key=stamp(),started=Date.now();
+   r.onstart=()=>{if(current===r)state(true,'Écoute active')};
+   r.onspeechstart=()=>{if(current===r&&turn===g.turnDarts)key=stamp()};
+   r.onresult=e=>{
+     const result=e.results[e.resultIndex];
+     if(current!==r||!result?.isFinal)return;
+     const ok=allowed()&&turn===g.turnDarts&&key===stamp();
+     pause();errors=0;next=Date.now()+450;
+     if(ok)voiceAction(parseVoice(result[0].transcript));
+   };
+   r.onerror=e=>{
+     if(current!==r)return;
+     if(e.error==='no-speech'){next=Date.now()+500;return}
+     if(e.error==='network'&&++errors<3){next=Date.now()+2500;return}
+     const msg=e.error==='network'?'Micro arrêté · vérifie Internet':'Micro arrêté · vérifie les autorisations de Chrome';
+     disable(msg);toast(msg)
+   };
+   r.onend=()=>{if(current===r){current=null;next=Math.max(next,Date.now()+(Date.now()-started<500?1800:350));state(false,'Reprise de l’écoute…')}};
+   try{r.start()}catch{disable('Micro indisponible · réessaie dans Chrome');toast(label.textContent)}
+ }
+ if(!API){toggle.disabled=true;state(false,'Reconnaissance vocale indisponible dans ce navigateur')}
+ toggle.onchange=()=>{
+   if(!toggle.checked)return disable('Micro désactivé');
+   errors=0;next=0;state(false,'Ferme le menu et démarre la partie pour activer le micro');
+   clearInterval(loop);loop=setInterval(poll,180)
+ };
+ document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
+ addEventListener('pagehide',()=>disable('Micro désactivé'));
+ return {pause};
+})();
+
 // accès pour les tests automatisés
 window.__fl={trackShift,stabilize,shiftInto,curF,view,setView,fitTarget,get g(){return g;},get P(){return P;},get det(){return det;},cal,cfg,rec,handleSettled,registerDart,get src(){return src;}};
 })();

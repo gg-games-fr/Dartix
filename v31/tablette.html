@@ -131,7 +131,7 @@ dialog::backdrop{background:#030119cc}nav{margin:6px 0}nav button{flex:1;padding
  }
 })();
 
-})</script><header><strong>DARTIX</strong><span id="status">Connexion…</span><button id="voice">Voix · non</button><button id="full">Plein écran</button></header>
+})</script><header><strong>DARTIX</strong><span id="mic33" hidden style="color:#76ffd5;font:600 12px system-ui">🎙 ON</span><span id="status">Connexion…</span><button id="voice">Voix · non</button><button id="full">Plein écran</button></header>
 <main><aside id="left"></aside><video id="live" autoplay muted playsinline></video><aside id="right"></aside></main>
 <div id="throws"></div>
 <footer><span id="msg">Laisse Dartix ouvert sur le téléphone</span><button id="undo">Annuler</button><button id="add">+ Fléchette</button><button id="next">Fin de tour →</button></footer>
@@ -547,6 +547,7 @@ function retryVideo(){
   },3500)
 }
 function restart(reason){
+  $('mic33').hidden=true;
   clearTimeout(heartbeat);clearTimeout(timeout);clearTimeout(retry);
   access.show();$('status').classList.remove('connected');
   const old=peer;peer=channel=null;waiting=false;closeVideo();old?.destroy();draw(null);
@@ -591,6 +592,7 @@ function connect(){
       if(!game){access.hide();$('status').classList.add('connected')}
       phase='Canal des scores';attempt=0;
       if(s.active&&!game?.active&&!media)videoTimeout=setTimeout(retryVideo,12000);
+      $('mic33').hidden=!(s.active&&s.mic);
       if(waiting||s.revision!==game?.revision)draw(s);
       awake()
     });
