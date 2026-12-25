@@ -1,5 +1,5 @@
 <!doctype html><html lang="fr"><base href="../"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="icon.svg"><title>Dartix V28 · DMD virtuel</title>
+<link rel="icon" href="icon.svg"><title>Dartix · DMD avec loupe</title>
 <style>@font-face{font-family:orb;src:url(orbitron-latin-900-normal.woff2)}
 *{box-sizing:border-box}body{margin:auto;max-width:780px;padding:22px 16px 40px;color:#eef8ff;background:radial-gradient(ellipse at 30% 0,#221347,transparent 58%),#060917;font:16px system-ui}
 header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}b{font:italic 1000 31px Arial;letter-spacing:-1px;background:linear-gradient(white,#44edff 45%,#6342af 50%,#ff7ac4 85%);background-clip:text;color:transparent;filter:drop-shadow(0 0 8px #5085ff80)}
@@ -135,7 +135,7 @@ nav{margin:6px auto}nav button{padding:9px}input{width:min(23vw,160px);accent-co
 })();
 
 })</script><style>
-#reviewDmd{--rim:#7ef8ff;--l:50,215,173;--r:245,98,63;position:fixed;inset:0;z-index:105;background:radial-gradient(ellipse at 9% 66%,rgba(var(--l),.27),transparent 48%),radial-gradient(ellipse at 91% 36%,rgba(var(--r),.25),transparent 48%),#060912;color:#fff;display:grid;grid-template-columns:1fr min(58vw,76dvh) 1fr;align-items:center;font:700 3.2vmin system-ui;text-align:center;isolation:isolate;overflow:hidden;pointer-events:none}
+#reviewDmd{--rim:#7ef8ff;--l:50,215,173;--r:245,98,63;position:fixed;inset:0;z-index:155;background:radial-gradient(ellipse at 9% 66%,rgba(var(--l),.27),transparent 48%),radial-gradient(ellipse at 91% 36%,rgba(var(--r),.25),transparent 48%),#060912;color:#fff;display:grid;grid-template-columns:1fr min(58vw,76dvh) 1fr;align-items:center;font:700 3.2vmin system-ui;text-align:center;isolation:isolate;overflow:hidden;pointer-events:none}
 #reviewDmd[hidden]{display:none!important}
 .gold #reviewDmd{--rim:#ffe3a3;--l:228,186,101;--r:199,112,41;background-color:#100e0b}
 #reviewDmd:before{content:'';position:absolute;inset:-120vmax;z-index:-1;background:repeating-conic-gradient(from 9deg, #fff2 0deg .18deg,transparent .3deg 18deg),repeating-radial-gradient(circle,transparent 0 16vmin,#fff2 16.1vmin 16.25vmin,transparent 16.4vmin 18vmin);mask-image:linear-gradient(90deg,transparent,#000,transparent)}
@@ -497,13 +497,13 @@ if(typeof document!=='undefined'){
 
 const lens=document.getElementById('reviewDmd'),crop=lens.querySelector('img');
 function displayReview(msg){
- const view=msg?.active&&msg.review;
+ const view=msg?.review?.test||msg?.active?msg.review:null;
  if(!view||!view.src?.startsWith('data:image/jpeg;base64,')){
    if(!lens.hidden){lens.hidden=true;crop.removeAttribute('src')}
    return
  }
- if(crop.getAttribute('src')===view.src&&!lens.hidden)return;
- document.getElementById('reviewName').textContent=msg.player;
+ if(crop.getAttribute('src')===view.src&&!lens.hidden&&!view.test)return;
+ document.getElementById('reviewName').textContent=view.test?'TEST':msg.player;
  document.getElementById('reviewLeft').textContent=view.remaining;
  document.getElementById('reviewNo').textContent=view.no;
  document.getElementById('reviewThrows').textContent=view.throws||'';
@@ -530,7 +530,9 @@ if(host&&key){
  if(msg.refused){done=true;clearTimeout(timeout);label.textContent=msg.refused;peer.destroy();return}
  if(!Array.isArray(msg.box)||msg.box.length!==6)return;
  clearTimeout(timeout);timeout=setTimeout(retry,14000);
- if(done)return;displayReview(msg);
+ if(done)return;
+ if(msg.review?.test)crop.onload=()=>{crop.onload=null;if(c.open&&!lens.hidden)c.send({zoomShown:true})};
+ displayReview(msg);
  if(msg.active===false){if(idle)return;idle=true;window.ggWait?.(true);window.dmdScore?.([0,0,0,0,1,0]);cinema.stop();partyView(null,'dmd');current=[0,0,0,0,1,0];first=true;label.textContent='● Connecté · en attente';return}
  idle=false;window.ggWait?.(false);partyView(msg.party||null,'dmd');label.textContent='● DMD connecté';
  if(first||msg.seq!==window.seq||msg.library!==window.library){

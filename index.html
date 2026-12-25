@@ -796,7 +796,7 @@ window.dartixLight=d=>{
 </dialog><dialog id="speaker" style="background:#100a26;color:white;border:2px solid cyan;border-radius:20px;margin:auto;padding:16px;width:min(92vw,390px);text-align:center">
 <h3>DMD sonore</h3>
 <p class="muted">En cas de doute, le DMD reçoit une photo agrandie de la zone d’impact.</p><div id="speakerCode" style="background:white;width:min(100%,45dvh);margin:12px auto"></div>
-<p id="speakerStatus" style="margin:12px 0"></p>
+<button class="btn" type="button" id="testZoom" disabled>Tester la loupe</button><p id="speakerStatus" style="margin:12px 0"></p>
 <div class="row"><button id="speakerCopy" class="btn">Copier le lien</button><button class="btn green" id="speakerHide">Masquer</button></div>
 <button id="speakerStop" class="btn red" style="margin-top:12px">Arrêter le partage</button>
 </dialog>
@@ -1783,7 +1783,27 @@ function tabletHost(game, execute,dmd=false) {
       active.on('error',failed);active.on('close',failed);
     }catch{stopVideo();unavailable()}
   }
+  let zoomTimer,ackTimer;
+  if(dmd){
+    $('#testZoom').onclick=()=>{
+      if(!remote?.open)return;
+      const c=document.createElement('canvas');c.width=420;c.height=300;
+      const ctx=c.getContext('2d');
+      for(const [i,r] of [300,135,118,65,30].entries()){
+        ctx.fillStyle=['#202230','#d0b38b','#141618','#088966','#bc2034'][i];
+        ctx.beginPath();ctx.arc(210,150,r,0,Math.PI*2);ctx.fill();
+        ctx.strokeStyle='#eee';ctx.stroke()
+      }
+      window.testZoomImage=c.toDataURL('image/jpeg');
+      status('Test envoyé au DMD…');send(true);
+      clearTimeout(ackTimer);clearTimeout(zoomTimer);
+      ackTimer=setTimeout(()=>status('Aucune confirmation. Actualise le DMD ou ouvre le lien affiché ici.'),3200);
+      zoomTimer=setTimeout(()=>{window.testZoomImage=null;send(true)},4500)
+    };
+    document.addEventListener('impactZoom',()=>send(true));
+  }
   function detach(){
+    if(dmd){clearTimeout(zoomTimer);clearTimeout(ackTimer);window.testZoomImage=null;$('#testZoom').disabled=true}
     const c=remote;remote=null;c?.close();stopVideo();
     $('#pairBtn').classList.remove('connected');
     $('#pairBtn').textContent=dmd?'Connecter un DMD virtuel':'Connecter une tablette';
@@ -1842,7 +1862,7 @@ function tabletHost(game, execute,dmd=false) {
       if(peer!==p)return;
       ready=true;
       if(url){status(remote?'Tablette connectée':'Service rétabli · scanne le QR code');return;}
-      url=new URL(dmd?'v31/son.html?v=312':'v31/tablette.html?v=312',document.baseURI).href+'#'+id+'.'+key;
+      url=new URL(dmd?'v31/son.html?v=zoom2':'v31/tablette.html?v=312',document.baseURI).href+'#'+id+'.'+key;
       const qr=qrcode(0,'M');qr.addData(url);qr.make();
       $('#pairCode').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
       status(fixed?'Ouvre le favori privé sur ton écran.':'Copie le lien ou scanne le QR code. Garde ce lien privé.');
@@ -1871,6 +1891,7 @@ function tabletHost(game, execute,dmd=false) {
             setTimeout(()=>c.close(),500);return
           }
           clearTimeout(limit);detach();remote=c;
+          if(dmd)$('#testZoom').disabled=false;
           status(dmd?'DMD connecté':'Scores connectés · démarrage vidéo');
           access.hide();$('#pairBtn').classList.add('connected');
           $('#pairBtn').textContent=dmd?'DMD connecté · Gérer':'Tablette connectée · Gérer';
@@ -1878,7 +1899,10 @@ function tabletHost(game, execute,dmd=false) {
           send(true);
           return
         }
-        if(dmd)return;
+        if(dmd){
+          if(msg.zoomShown===true){clearTimeout(ackTimer);status('Loupe affichée sur le DMD')}
+          return
+        }
         if(msg.video==='retry'){if(game().active)videoCall(c);return}
         if(msg.video==='ok'){status('Tablette connectée · scores et vidéo');return}
         const state=snapshot();
@@ -2743,7 +2767,7 @@ function handleSettled(){
         }
       }
       if(det.oscillating){det.had=true;det.lastMotion=performance.now();return}
-      rememberFrame(C,true);det.review=lighter<darker*2;if(!det.review)recRef();else recReview('ambigu',res);toast('Retrait ou mouvement ambigu. Vérifie le score.',3500);return;
+      rememberFrame(C,true);det.review=lighter<darker*2;if(!det.review)recRef();else {recReview('ambigu',res);if(res.side&&res.fine){checkCenter(...res.tip);return}}toast('Retrait ou mouvement ambigu. Vérifie le score.',3500);return;
     }
   }
   if(cfg.debug)paintDebug();
@@ -2771,7 +2795,7 @@ function handleSettled(){
     // Conserver le cliché précédent et sa géométrie pour le prochain lancer.
     if(det.automatic&&!suspect)return;
     rememberFrame(C,true);
-    if(suspect){det.review=true;recReview('non_detecte',res);}else recRef();
+    if(suspect){det.review=true;recReview('non_detecte',res);if(res.fine&&res.fine[4]>=30&&Number.isFinite(res.fine[0]+res.fine[1])){checkCenter(res.fine[0],res.fine[1]);return}}else recRef();
     toast("Aucune fléchette détectée. Utilise « + Fléchette » si elle est bien plantée.");return;}
   if(res.status!=='big')det.bigSince=0;
   if(res.status==='big'){
@@ -2845,7 +2869,7 @@ function handleSettled(){
     rememberFrame(C,true);
     det.review=true;recReview('incertain',res);
     if(pending.score&&res.side&&fine&&Number.isFinite(gap)&&gap<10)checkCenter(...res.tip.slice(0,2),pending.score);
-    else toast('Impact incertain. Vérifie la cible et saisis le score avec + Fléchette.',4500);
+    else checkCenter(res.tip[0],res.tip[1]);
     return;
   }
   // Deux localisations peuvent suivre le même axe mais s'arrêter
@@ -3858,6 +3882,7 @@ function checkCenter(u,v,alt=null){
   $('#closeup').getContext('2d').drawImage(srcEl(),view.x*src.w+(u+det.sx-w/2)*sx,
     view.y*src.h+(v+det.sy-h/2)*sy,w*sx,h*sy,0,0,420,300);
   det.confirming=true;$('#centralCheck').hidden=false;
+  document.dispatchEvent(new Event('impactZoom'));
 }
 for(const id of ['c25','c50','cOther','cCancel']){
  $('#'+id).onclick=()=>{
@@ -3919,6 +3944,12 @@ syncSettingsUI();renderSetup();show('setup');
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 
 function dmdReview(){
+ if(window.testZoomImage&&(!g||screen!=='game'||!det.confirming))return {test:true,src:window.testZoomImage,remaining:'—',no:'—',throws:'TEST DE LA LOUPE'};
+ if(g&&screen==='game'&&!$('#kp').hidden&&kp.index!=null&&!$('#lesson').hidden){
+   const blind=g.party.turn?.e===8;
+   const shot=captures.get(g.turnDarts[kp.index]?.rec);
+   if(shot)try{return {src:shot.zoom??=shot.c.toDataURL('image/jpeg',.84),remaining:blind?'—':g.players[g.cur].remaining,no:kp.index+1,throws:'Correction'}}catch{}
+ }
  if(!g||screen!=='game'||!det.confirming||$('#centralCheck').hidden)return null;
  const blind=g.party.turn?.e===8;
  try{
