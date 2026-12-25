@@ -12,7 +12,7 @@ button.active{border-color:#ffbe50;color:#ffdb91;box-shadow:inset 0 0 16px #ff83
 p,output{color:#b4bfd8;font-size:14px}#bleState{flex:1;text-align:right}hr{border:none;border-top:1px solid #293053;margin:22px 0 14px}
 
 .live{max-width:none;padding:0;display:grid;place-content:center;height:100dvh;background:black}
-.live>*:not(figure,header,nav){display:none}
+.live>*:not(figure,header,nav,:where(#unlockFX)){display:none}
 .live figure{width:min(99vw,calc(200dvh - 220px));margin:4px auto;padding:0;border:0}
 .live figure:after{inset:0}
 nav, .live header{display:flex;align-items:center;justify-content:center;gap:12px}
@@ -197,18 +197,72 @@ window.ggWait=on=>{
 window.ggWaiting=()=>!!view?.isConnected&&!view.hidden;
 })();</script><script src="vendor/peer.js"></script><script>let ac,master,bus,noise,enabled=false;
 const sound=document.querySelector('#audio'),level=document.querySelector('#level');
-level.oninput=()=>master?.gain.setTargetAtTime(level.value/100,ac.currentTime,.02);
-sound.onclick=async()=>{
+const pref='dartix.dmd.effects';
+let wanted=false;
+try{
+ const saved=JSON.parse(localStorage.getItem(pref));
+ if(saved){wanted=saved.on===true;level.value=saved.volume}
+}catch{}
+const unlockFX=document.createElement('button');unlockFX.id='unlockFX';
+unlockFX.textContent='Toucher pour réactiver les effets';
+unlockFX.style.cssText='position:fixed;bottom:12vh;left:50%;transform:translateX(-50%);z-index:99999';
+unlockFX.hidden=true;
+document.body.append(unlockFX);
+function saveFX(){
+ try{localStorage.setItem(pref,JSON.stringify({on:wanted,volume:level.value}))}catch{}
+}
+level.oninput=()=>{master?.gain.setTargetAtTime(level.value/100,ac.currentTime,.02);saveFX()};
+function syncFX(){
+ enabled=wanted&&ac?.state==='running';
+ sound.textContent=enabled?'Couper le son':'Activer le son';
+ unlockFX.hidden=!wanted||enabled;
+ if(!enabled)silence();
+}
+async function startFX(test=false){
  try{
  if(!ac){
- ac=new AudioContext();master=ac.createGain();master.connect(ac.destination);level.oninput();
+ ac=new AudioContext();master=ac.createGain();master.connect(ac.destination);master.gain.value=level.value/100;
+ ac.onstatechange=syncFX;
  noise=ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate);
  const a=noise.getChannelData(0);for(let i=0;i<a.length;i++)a[i]=2*Math.random()-1;
  }
- await ac.resume();enabled=!enabled;
- sound.textContent=enabled?'Couper le son':'Activer le son';
- if(enabled)fx(...current);else{silence();}
- }catch{sound.textContent='Réessayer le son'}
+ const resume=ac.resume();syncFX();await resume;syncFX();
+ if(enabled&&test)fx(2,3,1)
+ }catch{unlockFX.hidden=false;sound.textContent='Réessayer le son'}
+}
+sound.onclick=()=>{
+ wanted=!enabled;
+ if(wanted&&+level.value===0){level.value=55;level.oninput()}
+ saveFX();
+ if(wanted)startFX(true);else syncFX()
+};
+unlockFX.onclick=()=>startFX(true);
+if(wanted)startFX();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&wanted)startFX()});
+// Les WAV embarqués du moteur utilisent le contexte déjà débloqué par le joueur.
+// Adaptateur local à cette page, sans modifier window.Audio.
+const Audio=function(src){
+ if(!src?.startsWith('data:audio/wav;base64,'))return new window.Audio(src);
+ let buffer,node,token=0;
+ return {
+  pause(){token++;if(node){node.stop();node=null}},
+  async play(){
+   this.pause();
+   if(this.muted||!enabled)return;
+   const ticket=token;
+   try{
+    if(!buffer){
+     const raw=atob(src.slice(src.indexOf(',')+1));
+     const bytes=new Uint8Array(raw.length);
+     for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+     buffer=await ac.decodeAudioData(bytes.buffer)
+    }
+    if(ticket!==token||!enabled)return;
+    bus=ac.createGain();bus.connect(master);
+    node=ac.createBufferSource();node.buffer=buffer;node.connect(bus);node.start()
+   }catch{if(ticket===token&&enabled)fx(...current)}
+  }
+ }
 };
 function silence(){if(bus)bus.gain.setTargetAtTime(0,ac.currentTime,.009)}
 function fx(k,n,m){

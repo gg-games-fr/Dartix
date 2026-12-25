@@ -2702,6 +2702,35 @@ function handleSettled(){
     const box=bboxOfCircle(P.H,190,P.w,P.h);
     const line=sideTip(P.detail,P.detailRef,P.w,P.h,[l,Math.max(t,box[1]-45),r,Math.min(b,box[3]+45)],res.diff.delta);
     res.fine=line;
+    // Le corps peut masquer les derniers pixels de la pointe après floutage.
+    // N'avancer que si une trace étroite relie le corps à une fin nette.
+    if(res.status==='dart'&&res.side&&res.line&&line&&line[4]>=35&&res.line[4]>=35&&
+       Math.abs(res.line[2]-line[2])<.055&&!det.oscillating&&!det.weak){
+      const [x,y,m,k]=line,[u,v]=res.tip;
+      const start=Math.min(u,x);
+      if(Math.abs(x-u)<=40&&Math.abs(v-m*u-k)<4&&start>16&&start<P.w-14){
+        let run=0,last=start,tail=0;
+        for(let i=start+1;i<Math.min(P.w-1,start+46);i++){
+          const j=Math.round(m*i+k);
+          if(j<10||j>=P.h-10)break;
+          let core=0,outer=0;
+          for(let offset=-8;offset<=8;offset++){
+            const z=(j+offset)*P.w+i;
+            if(P.detail[z]<105&&P.detailRef[z]+res.diff.delta-P.detail[z]>18){
+              if(Math.abs(offset)<=4)core++;else outer++;
+            }
+          }
+          if(core>=2&&core<=6&&outer<=1){run++;last=i;tail=0}
+          else if(++tail>=4)break;
+        }
+        const end=[last,m*last+k,m,k,line[4]];
+        if(run>=7&&run>=(last-start)*.8&&tail>=4&&last>u+2&&last>=x-2&&
+           P.core[Math.round(end[1])*P.w+last]&&clearPoint(P.detail,P.detailRef,P.w,P.h,end,res.diff.delta)){
+          if(Math.hypot(last-x,end[1]-y)<3)res.tip=end.slice(0,2);
+        }
+      }
+    }
+
     if(res.status==='none'&&res.diff.cnt>P.minA&&line){
       const roi=[l,Math.max(t,box[1]-45),r,Math.min(b,box[3]+45)];
       const detail=sideTip(P.detail,P.detailRef,P.w,P.h,roi,res.diff.delta,true);
