@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 
-<title>Dartix V34 · Fléchettes</title>
+<title>Dartix V34.1 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -267,7 +267,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <div><h3>Jeu</h3><div class="tiles" id="segStart"><button class="tile" data-v="301">301</button><button class="tile" data-v="501">501</button><button class="tile" data-v="701">701</button></div></div>
       <div id="partySetup"><button id="options31">Mode · Classique</button><button id="preMenu">Réglages &amp; écrans</button></div>
 <dialog id="mode31"><form method="dialog">
-<h3>Dartix · V34</h3>
+<h3>Dartix · V34.1</h3>
 <p>Choisis ta variante</p>
 <select id="level31"><option value="0">Classique</option><option value="1">Pimenté · 6 événements</option><option value="2">Déjanté · 12 événements</option><option value="3">Chaos · 16 événements</option></select>
 <p>En mode festif, la roue tourne tous les 3 ou 4 tours après un premier passage de chacun. Elle s’arrête dès qu’un joueur atteint 40 ou moins. Le centre rouge donne un bouclier.</p>
@@ -289,7 +289,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
       <div class="row"><button id="guideLink" class="btn">Guide écrans</button></div>
-      <p class="muted"><span id="tfState">V34 · IA en préparation</span></p>
+      <p class="muted"><span id="tfState">V34.1 · IA en préparation</span></p>
       <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Journal avec photos avant/après</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
@@ -605,6 +605,7 @@ function playLED(op,a=0){
  const id=++sceneId;
  // Firmware 1.2 restores the player's halo after each timed effect.
  const steps=({
+  14:[[10,680],[3]],15:[[3,580],[13]],
   2:[[10,830],[2]],
   3:[[3]], // two gold pulses
   4:[[4,470],[13,1120],[4]],
@@ -632,6 +633,10 @@ window.dartixLight=d=>{
  if(paused)return;
  if(d.type==='turn'||d.type==='gameStart')playLED(1,window.__fl?.g?.cur||0);
  if(d.type==='dart'){
+  const game=window.__fl?.g,turn=game?.party?.turn;
+  if(turn?.glass&&!turn.soft&&turn.glassSlot===game.turnDarts.length&&Date.now()<turn.gageUntil){
+    playLED(turn.glass==='round'?15:14);return
+  }
   const n=Number(d.num),m=Number(d.mult);
   playLED(!m?7:n===25?m===2?6:5:m+1,n);queue.then(ok=>{
    if(ok)status.textContent='Commande LED transmise · '+d.label
@@ -651,7 +656,7 @@ window.dartixLight=d=>{
       <a style="color:var(--cy)" href="labo29/">Ouvrir Dartix Labo V29.2</a><button class="btn green" id="labExport">Exporter mes corrections</button>
       <p class="muted">Fichier JSON sans photo ni nom de joueur. Aucune transmission automatique.</p>
       <button class="btn" id="forget">Effacer les exemples</button>
-      <p class="muted">V34 · Comparatif dans Stats. Les corrections près du même fil sont comparées sur ce téléphone. Trois exemples concordants et une seconde mesure permettent de départager deux simples.</p>
+      <p class="muted">V34.1 · Comparatif dans Stats. Les corrections près du même fil sont comparées sur ce téléphone. Trois exemples concordants et une seconde mesure permettent de départager deux simples.</p>
     </div>
     <div class="set">
       <h3>Détection</h3>
@@ -1344,7 +1349,7 @@ function finish(g){
 }
 function restore(g){
  const t=g.party.turn;
- g.players=copy(t.base);t.stolen=t.settled=false;t.note='';t.gage='';t.hits=[];t.prompt=null;
+ g.players=copy(t.base);t.stolen=t.settled=false;t.note='';t.gage='';t.glass=null;t.hits=[];t.prompt=null;
 }
 function trap(g,d){
  const a=g.party,t=a.turn;
@@ -1353,11 +1358,11 @@ function trap(g,d){
  if(!hit)return;
  const ids=g.players.map((_,i)=>i).filter(i=>(hit[1]||i===g.cur)&&g.players[i].used<a.cap&&!t.hits?.includes(i));
  if(!ids.length)return;
- if(!d.manual&&!d.approved){t.prompt={slot:g.turnDarts.length-1,code:(['','S','D','T'][d.mult]+d.num)};return}
+ t.glass=hit[1]?'round':'solo';t.glassSlot=g.turnDarts.length;t.soft=a.drink===1;
  t.hits??=[];
  for(const i of ids){t.hits.push(i);g.players[i].used++}
  const what=a.drink===1?['Mime un champion','Fais une révérence','Imite un commentateur','Fais ta danse de victoire'][t.id%4]:'Pause boisson facultative';
- t.gageUntil=Date.now()+2600;t.gage=(hit[1]?'Tournée':'Shooter')+' · '+ids.map(i=>g.players[i].name).join(', ')+' · '+what;
+ t.gageUntil=Date.now()+2500;t.gage=(hit[1]?'Tournée':'Shooter')+' · '+ids.map(i=>g.players[i].name).join(', ')+' · '+what;
 }
 function info(g){
  const t=g.party.turn,e=t.e,n=t.sector,q=g.players[t.target]?.name||'adversaire';
@@ -1862,7 +1867,7 @@ function tabletHost(game, execute,dmd=false) {
       if(peer!==p)return;
       ready=true;
       if(url){status(remote?'Tablette connectée':'Service rétabli · scanne le QR code');return;}
-      url=new URL(dmd?'v31/son.html?v=34':'v31/tablette.html?v=312',document.baseURI).href+'#'+id+'.'+key;
+      url=new URL(dmd?'v31/son.html?v=341':'v31/tablette.html?v=312',document.baseURI).href+'#'+id+'.'+key;
       const qr=qrcode(0,'M');qr.addData(url);qr.make();
       $('#pairCode').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
       status(fixed?'Ouvre le favori privé sur ton écran.':'Copie le lien ou scanne le QR code. Garde ce lien privé.');
@@ -2308,13 +2313,13 @@ labStatus();
 let compare,worker,ready=false,serial29=0;
 function resetTF(){compare={requests:0,unavailable:0,auto:0,corrected:0,sent:0,ms:0}}
 resetTF();
-function tfText(){return 'V34 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
-function fallback29(){ready=false;$('#tfState').textContent='V34 · V28 seule'}
+function tfText(){return 'V34.1 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
+function fallback29(){ready=false;$('#tfState').textContent='V34.1 · V28 seule'}
 try{
  worker=new Worker(new URL('labo29/worker.js',document.baseURI));
  worker.onerror=fallback29;
  worker.onmessage=({data})=>{
-  if(data.ready){ready=true;$('#tfState').textContent='V34 · IA prête';return}
+  if(data.ready){ready=true;$('#tfState').textContent='V34.1 · IA prête';return}
   if(det.pending?.job===data.id)det.pending.ai=data
  }
 }catch{fallback29()}
@@ -2368,7 +2373,7 @@ function packet31(){
  return {id,title:target?Party.names[t.e]:'Roulette',text:target?'Quel adversaire ?':g.players[g.cur].name,wheel:t.wheel.map(i=>target?g.players[i].name.slice(0,5):['','×2','×3','★','10s','+50','Ø','OR','◉','↺','±','T20','✋','VS','?','⇄','−30'][i]),index:t.wheel.indexOf(t.result),duration,left:duration}
  }
  if(t.prompt||t.retry)return {id,blind,choice:true,title:t.retry?'Seconde chance':'Case piégée',text:t.retry?'Relancer cette fléchette ?':'Confirmer '+t.prompt.code+' avant le gage ?',buttons:[[1,t.retry?'Relancer':'Confirmer'],[0,t.retry?'Garder le zéro':'Sans gage']]};
- if(t.gage&&Date.now()<t.gageUntil)return {id,blind,notice:false,title:'Case révélée',text:t.gage,say:g.party.mode===2?'Case révélée':t.gage};
+ if(t.gage&&Date.now()<t.gageUntil)return {id,blind,notice:false,glass:t.soft?null:t.glass,glassSlot:t.glassSlot,title:'Case révélée',text:t.gage,say:g.party.mode===2?'Case révélée':t.gage};
  if(g.turnEnded&&t.note)return {id,title:Party.names[t.e],text:t.note,say:t.note};if(g.turnEnded)return t.e===8?{id,title:'Tour révélé',text:turnTotal(g)+' points · reste '+g.players[g.cur].remaining}:null;
  if(!t.e&&!t.weak)return null;
  const title=t.weak?'Sabotage':Party.names[t.e],text=t.note||t.notice||Party.info(g);
@@ -2390,7 +2395,7 @@ function act31(v){
  }
  render()
 }
-let spoken31='';
+let spokenTurn31;const spoken31=new Set();
 setInterval(()=>{
  if(screen!=='game')return;
  const t=g?.party?.turn;
@@ -2406,10 +2411,13 @@ setInterval(()=>{
  }
  const s=packet31();partyView(s,'phone',act31);
  document.body.classList.toggle('blind31',!!s?.blind);
- const msg=s?.say||'';if(msg&&msg!==spoken31)say(msg,true);spoken31=msg
+ if(spokenTurn31!==t.id){spokenTurn31=t.id;spoken31.clear()}
+ const msg=s?.say,key=s?.glass?msg+s.glassSlot:msg;
+ if(msg&&!spoken31.has(key)){spoken31.add(key);say(msg,true)}
 },80);
 
 function startGame(){
+ spoken31.clear();
   lastBoxState='';clearTimeout(boxTimer);window.simpleFilm=false;
   resetTF();
   captures.clear();reviewShot=null;
@@ -4017,11 +4025,12 @@ function executeScore(cmd,state){
   if(state.check){det.confirming=false;$('#centralCheck').hidden=true}
   if(add){kp.index=null;commitKp({num,mult})}else editDart(i,{num,mult});
 }
-window.stopSpeaker=tabletHost(()=>({...scoreState(true),review:dmdReview(),active:!!g&&screen==='game',simpleFilm:window.simpleFilm,party:packet31(),box:!g||screen!=='game'||packet31()?.blind?[0,0,0,0,1,0]:window.liveBox||[0,0,0,0,1,0],seq:window.boxSeq||0,player:g?.players[g.cur]?.name||""}),executeScore,true);
+window.stopSpeaker=tabletHost(()=>({...scoreState(true),phoneVoice:!!cfg.voice&&!!window.speechSynthesis,chaos:g?.party?.mode===2,review:dmdReview(),active:!!g&&screen==='game',simpleFilm:window.simpleFilm,party:packet31(),box:!g||screen!=='game'||packet31()?.blind?[0,0,0,0,1,0]:window.liveBox||[0,0,0,0,1,0],seq:window.boxSeq||0,player:g?.players[g.cur]?.name||""}),executeScore,true);
 if(window.tabletHost)window.stopTablet=tabletHost(()=>scoreState(),executeScore);
-// V34 — une seule instruction complète par prise de parole.
+// V34.1 — une seule instruction complète par prise de parole.
 function parseVoice(text){
  const t=text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-.,!?;:’']/g,' ').trim().replace(/\s+/g,' ');
+ if(/^corriger? /.test(t))return parseVoice(t.replace(/^corriger? /,'correction '));
  if(['confirmer','confirme'].includes(t))return {action:'valide'};
  if(['annule','suivant','valide'].includes(t))return {action:t};
  const m=/^(correction|ajoute) (?:(simple|double|triple) )?(.+)$/.exec(t);

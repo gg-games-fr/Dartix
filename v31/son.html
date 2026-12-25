@@ -1,5 +1,5 @@
 <!doctype html><html lang="fr"><base href="../"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="icon" href="icon.svg"><title>Dartix V34 · DMD + scores</title>
+<link rel="icon" href="icon.svg"><title>Dartix V34.1 · DMD + scores</title>
 <style>@font-face{font-family:orb;src:url(orbitron-latin-900-normal.woff2)}
 *{box-sizing:border-box}body{margin:auto;max-width:780px;padding:22px 16px 40px;color:#eef8ff;background:radial-gradient(ellipse at 30% 0,#221347,transparent 58%),#060917;font:16px system-ui}
 header,.row{display:flex;align-items:center;justify-content:space-between;gap:8px}b{font:italic 1000 31px Arial;letter-spacing:-1px;background:linear-gradient(white,#44edff 45%,#6342af 50%,#ff7ac4 85%);background-clip:text;color:transparent;filter:drop-shadow(0 0 8px #5085ff80)}
@@ -87,7 +87,8 @@ nav{margin:6px auto}nav button{padding:9px}input{width:min(23vw,160px);accent-co
  let last='',timer,voice=false,previous='';
  const active=()=>dedicated||!panel.hidden;
  function hide(){body.classList.toggle('dmdQuiet',active()&&!document.querySelector('dialog[open]'))}
- function show(){
+ function show(event){
+  if(event?.target?.closest?.('[data-dart]'))return;
   clearTimeout(timer);body.classList.remove('dmdQuiet');
   if(active())timer=setTimeout(hide,3500)
  }
@@ -114,7 +115,7 @@ nav{margin:6px auto}nav button{padding:9px}input{width:min(23vw,160px);accent-co
   if(!k){previous='';plate.hidden=true;return false}
   const dart=!m?'Raté':n===25?(m===2?'Bull':'25'):['','S','D','T'][m]+n;
   const title=['','À toi',dart,'Total','Bust','Victoire','180'][k];
-  if(dedicated&&key!==previous){
+  if(dedicated&&key!==previous&&!(window.state341?.chaos&&window.state341.phoneVoice)){
    previous=key;
    speak(k===1?(name||'Joueur '+player)+', à toi':k===2&&m&&n!==25?['','','Double ','Triple '][m]+n:k===3?'Total '+total:title);
   }
@@ -231,6 +232,27 @@ nav{margin:6px auto}nav button{padding:9px}input{width:min(23vw,160px);accent-co
 #arena .turn .name34:before{content:'▸ '}
 #arena button[hidden],.live nav button[hidden]{display:none!important}
 </style>
+<style>
+#arena [data-dart]{cursor:pointer;touch-action:manipulation}
+#arena [data-dart]:is(:focus-visible,:active){background:#ffc84e25;outline:1px solid #ffc96e}
+.live #drink341:not([hidden]){position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:3vh;z-index:210;background:radial-gradient(ellipse at center,#472b0b 0%,#100e0b 48%,transparent 86%),repeating-linear-gradient(130deg,#171717 0 3px,#101010 3px 6px);color:#ffc870;text-align:center;pointer-events:none;animation:night341 2.5s both}
+#drink341 .art{position:relative;width:min(99vw,110vh);height:53vh;display:flex;align-items:center;justify-content:center}
+#drink341 .cup{width:min(35vw,35vh);overflow:visible;filter:drop-shadow(0 1vh 3vh #ffa12f44);animation:solo341 2.5s both}
+#drink341.round .cup{width:min(31vw,31vh);transform-origin:50% 92%;animation:clink341 2.5s both}
+#drink341.round .cup+svg{animation-name:right341}
+#drink341 .liquid{animation:fill341 2.5s both}
+#drink341 .shine{position:absolute;top:15%;width:13vmin;aspect-ratio:1;background:radial-gradient(closest-side,white,#ffce72 20%,transparent);clip-path:polygon(50% 0,55% 43%,100% 50%,55% 57%,50% 100%,45% 57%,0 50%,45% 43%);animation:spark341 2.5s both}
+#drink341 .title{font:1000 italic min(7vw,10vh) Arial;background:linear-gradient(165deg,#b77b2e,#fff4c2 38%,#e0a547 59%,#fff5b3);background-clip:text;color:transparent;padding:0 .2em}
+#drink341 .who{font:700 4vmin system-ui;letter-spacing:.1em;color:#fff4d8;max-width:90vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@keyframes night341{0%,100%{opacity:0}7%,90%{opacity:1}}
+@keyframes solo341{0%{transform:translateY(30%) scale(.8)}25%,100%{transform:none}}
+@keyframes fill341{0%{transform:translateY(80px)}35%,100%{transform:none}}
+@keyframes clink341{0%,100%{transform:translateX(-45%) rotate(-12deg)}32%{transform:translateX(-10%) rotate(9deg)}55%,85%{transform:translateX(-30%) rotate(-4deg)}}
+@keyframes right341{0%,100%{transform:translateX(45%) rotate(12deg)}32%{transform:translateX(10%) rotate(-9deg)}55%,85%{transform:translateX(30%) rotate(4deg)}}
+@keyframes spark341{0%,30%,58%,100%{opacity:0;transform:scale(.3)}35%{opacity:1;transform:scale(1.6)}}
+</style>
+<div id="drink341" hidden><div class="art"></div><div class="title"></div><div class="who"></div></div>
+
 <div id="burst34" hidden><div></div></div>
 <style>.review34 #unlockFX,.live:has(#film:not([hidden])) #unlockFX{display:none!important}.live #unlockFX{bottom:22vh!important}</style>
 
@@ -628,7 +650,7 @@ if(typeof document!=='undefined'){
    function tick(){if(!time.isConnected)return;time.textContent=Math.max(0,Math.ceil((until-Date.now())/1000))+' s';setTimeout(tick,150)}tick()
   }
   if(role!=='dmd'||act&&window.unified34)for(const [v,label] of s.buttons||[])add(box,'button',label).onclick=()=>act(v);
-  if(role==='dmd'&&s.say&&document.querySelector('#dmdSpeech')?.getAttribute('aria-pressed')==='true'){
+  if(role==='dmd'&&s.say&&once341(s)&&!state34?.phoneVoice&&document.querySelector('#dmdSpeech')?.getAttribute('aria-pressed')==='true'){
    const u=new SpeechSynthesisUtterance(s.say);u.lang='fr-FR';speechSynthesis.cancel();speechSynthesis.speak(u)
   }
  };
@@ -665,6 +687,7 @@ function choose34(i){
  const a=q34('#actions34'),keys=q34('#keys34');
  keys.replaceChildren();a.replaceChildren();
  let mult=1;
+ const caption=document.createElement('div');caption.textContent='FLÉCHETTE '+(i+1)+'  ·  '+(state34.darts[i]?.label||'Nouveau score');caption.style.padding='.6em';a.append(caption);
  const buttons=['Simple','Double','Triple'].map((t,j)=>button34(a,t,()=>{
  mult=j+1;buttons.forEach((b,k)=>b.classList.toggle('selected',k===j))
  }));
@@ -687,7 +710,7 @@ const menu34=button34(q34('nav'),'Gérer le tour',()=>{
 menu34.hidden=true;
 function render34(s,c){
  if(dialog34.open&&(!s||s.revision!==state34?.revision))dialog34.close();
- link34=c;state34=s;
+ link34=c;state34=s;window.state341=s;if(!s?.active){spoken341.clear();glass341=null;clearDrink341()}
  const active=!!(s?.active&&s.players?.length);
  window.unified34=active;
  board34.hidden=!active;menu34.hidden=!active||s.party?.blind||s.blocked;
@@ -716,7 +739,14 @@ function render34(s,c){
  const cell=document.createElement('div'),v=document.createElement('span');
  cell.textContent=i===3?'Total':'Fléchette '+(i+1);
  v.textContent=blind?'—':i===3?s.total:s.darts[i]?.label||'—';
- if(i===3)v.className='g34';cell.append(v);rail.append(cell)
+ if(i===3)v.className='g34';
+ if(i<3&&s.darts[i]&&!blind&&!s.over&&!s.blocked&&!s.check){
+  cell.dataset.dart=i;cell.tabIndex=0;cell.setAttribute('role','button');
+  cell.setAttribute('aria-label','Corriger la fléchette '+(i+1)+' · '+s.darts[i].label);
+  cell.onclick=()=>{if(s.revision===state34?.revision)choose34(i)};
+  cell.onkeydown=e=>{if(['Enter',' '].includes(e.key)){e.preventDefault();cell.click()}}
+ }
+ cell.append(v);rail.append(cell)
  }
  q34('.decision').hidden=!review;
  if(!review)return;
@@ -745,6 +775,54 @@ function burst34(msg,fresh){
  burstTimer34=setTimeout(()=>splash.hidden=true,k===5||k===6?2800:1100)
 }
 
+const spoken341=new Set(),toast341=q34('#drink341');
+let glass341,expire341,turn341;
+function once341(s){
+ if(turn341!==s.id){turn341=s.id;spoken341.clear()}
+ if(spoken341.has(s.say))return false;
+ spoken341.add(s.say);return true
+}
+function clearDrink341(){clearTimeout(expire341);toast341.hidden=true}
+function cup341(i){
+ return `<svg class="cup" viewBox="0 0 120 150" aria-hidden="true">
+ <defs>
+ <linearGradient id="glass${i}"><stop stop-color="#f8d898"/><stop offset=".12" stop-color="#fff" stop-opacity=".48"/><stop offset=".32" stop-color="#332312" stop-opacity=".2"/><stop offset=".78" stop-color="#fff8d2" stop-opacity=".08"/><stop offset="1" stop-color="#ffeac1"/></linearGradient>
+ <linearGradient id="liquor${i}" x2="0" y2="1"><stop stop-color="#ffcb44"/><stop offset=".58" stop-color="#bb4903"/><stop offset="1" stop-color="#ffb529"/></linearGradient>
+ <clipPath id="cut${i}"><path d="M17 16H103L88 119Q60 129 32 119Z"/></clipPath></defs>
+ <ellipse cx="60" cy="139" rx="38" ry="5" fill="#ffb63f" opacity=".22"/>
+ <path d="M13 13L28 134Q60 144 92 134L107 13Z" stroke="#ffe8b0" fill="url(#glass${i})"/>
+ <g clip-path="url(#cut${i})"><g class="liquid"><path d="M10 58H110V132H10Z" fill="url(#liquor${i})"/><ellipse cx="60" cy="58" rx="40" ry="6" fill="#ffe185" stroke="#fff9ce"/></g></g>
+ <path d="M22 18L36 118M99 18L86 118" stroke="#fffbdf" stroke-width="2" opacity=".8"/>
+ <ellipse cx="60" cy="13" rx="47" ry="7" stroke="#fff5c9" stroke-width="1.8" fill="#ffffff15"/>
+ <path d="M30 130Q60 139 90 130" fill="none" stroke="#ffd774" stroke-width="3"/></svg>`
+}
+function drink341(msg){
+ const s=msg.party;
+ if(!msg.active||msg.review||!s?.glass){clearDrink341();return}
+ const key=[s.id,s.glassSlot,s.glass].join('/');
+ if(glass341===key)return;
+ glass341=key;clearDrink341();cinema.stop();silence();
+ const round=s.glass==='round';
+ toast341.classList.toggle('round',round);
+ toast341.querySelector('.art').innerHTML=cup341(0)+(round?cup341(1):'')+'<i class="shine"></i>';
+ toast341.querySelector('.title').textContent=round?'TOURNÉE GÉNÉRALE':'DRINK';
+ toast341.querySelector('.who').textContent=s.text.split(' · ')[1]||msg.player;
+ void toast341.offsetWidth;toast341.hidden=false;
+ expire341=setTimeout(clearDrink341,2500);
+ if(!msg.phoneVoice&&document.querySelector('#dmdSpeech')?.getAttribute('aria-pressed')==='true'){
+ const u=new SpeechSynthesisUtterance(round?'Tournée générale':'Drink');u.lang='fr-FR';speechSynthesis.cancel();speechSynthesis.speak(u)
+ }
+ if(!enabled||ac?.state!=='running')return;
+ bus=ac.createGain();bus.connect(master);
+ for(const f of (round?[1190,1620]:[1390])){
+ for(const ratio of [1,2.38,3.8]){
+ const o=ac.createOscillator(),v=ac.createGain(),t=ac.currentTime+.8+(f===1620?.065:0);
+ o.frequency.value=f*ratio;o.connect(v).connect(bus);
+ v.gain.setValueAtTime(.12/ratio,t);v.gain.exponentialRampToValueAtTime(.0001,t+1.15/ratio);
+ o.start(t);o.stop(t+1.2)
+ }}
+}
+
 const [host,key]=location.hash.slice(1).split('.'),label=document.querySelector('small');
 if(host&&key){
  auto=false;document.body.classList.add('live');
@@ -770,13 +848,14 @@ if(host&&key){
  if(msg.review?.test)crop.onload=()=>{crop.onload=null;if(c.open&&!lens.hidden)c.send({zoomShown:true})};
  displayReview(msg);render34(msg,c);
  if(msg.active===false){if(idle)return;idle=true;window.ggWait?.(true);window.dmdScore?.([0,0,0,0,1,0]);cinema.stop();partyView(null,'dmd');current=[0,0,0,0,1,0];first=true;label.textContent='● Connecté · en attente';return}
- idle=false;window.ggWait?.(false);partyView(msg.party||null,'dmd',v=>send34({action:'party',v}));label.textContent='● DMD connecté';
+ idle=false;window.ggWait?.(false);partyView(msg.party?.glass?null:msg.party||null,'dmd',v=>send34({action:'party',v}));label.textContent='● DMD connecté';
  if(first||msg.seq!==window.seq||msg.library!==window.library){
  window.library=msg.library;
  const initial=first, fresh=!initial&&window.seq!==msg.seq;
  window.seq=msg.seq;first=false;
  cinema.receive(msg,initial,fresh);burst34(msg,fresh);
  }
+ drink341(msg);
  });
  });
  }
