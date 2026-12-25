@@ -153,7 +153,7 @@ button:disabled{opacity:.45}
   const title=['','À toi',dart,'Total','Bust','Victoire','180'][k];
   if(dedicated&&key!==previous){
    previous=key;
-   speak(k===1?(name||'Joueur '+player)+', à toi':k===2&&m&&n!==25?['','Simple ','Double ','Triple '][m]+n:k===3?'Total '+total:title);
+   speak(k===1?(name||'Joueur '+player)+', à toi':k===2&&m&&n!==25?['','','Double ','Triple '][m]+n:k===3?'Total '+total:title);
   }
   if(blocked){plate.hidden=true;return false}
   if(last!==key){
@@ -795,7 +795,7 @@ window.dartixLight=d=>{
 <button id="pairStop" class="btn red" style="margin-top:12px">Arrêter le partage</button>
 </dialog><dialog id="speaker" style="background:#100a26;color:white;border:2px solid cyan;border-radius:20px;margin:auto;padding:16px;width:min(92vw,390px);text-align:center">
 <h3>DMD sonore</h3>
-<div id="speakerCode" style="background:white;width:min(100%,45dvh);margin:12px auto"></div>
+<p class="muted">En cas de doute, le DMD reçoit une photo agrandie de la zone d’impact.</p><div id="speakerCode" style="background:white;width:min(100%,45dvh);margin:12px auto"></div>
 <p id="speakerStatus" style="margin:12px 0"></p>
 <div class="row"><button id="speakerCopy" class="btn">Copier le lien</button><button class="btn green" id="speakerHide">Masquer</button></div>
 <button id="speakerStop" class="btn red" style="margin-top:12px">Arrêter le partage</button>
@@ -1804,7 +1804,7 @@ function tabletHost(game, execute,dmd=false) {
   try{fixed=JSON.parse(localStorage.getItem(slot))}catch{}
   const opt=document.createElement('label'),auto=document.createElement('input');
   auto.type='checkbox';opt.className='chk';
-  opt.append(auto,dmd?' Reconnecter le DMD au lancement':' Partager les scores, les commandes et la caméra de jeu au lancement');
+  opt.append(auto,dmd?' Reconnecter le DMD et partager les gros plans au lancement':' Partager les scores, les commandes et la caméra de jeu au lancement');
   keep.before(opt);
   let retryHost, suspended=false;
   function resume(){
@@ -2343,7 +2343,7 @@ function packet31(){
  return {id,title:target?Party.names[t.e]:'Roulette',text:target?'Quel adversaire ?':g.players[g.cur].name,wheel:t.wheel.map(i=>target?g.players[i].name.slice(0,5):['','×2','×3','★','10s','+50','Ø','OR','◉','↺','±','T20','✋','VS','?','⇄','−30'][i]),index:t.wheel.indexOf(t.result),duration,left:duration}
  }
  if(t.prompt||t.retry)return {id,blind,choice:true,title:t.retry?'Seconde chance':'Case piégée',text:t.retry?'Relancer cette fléchette ?':'Confirmer '+t.prompt.code+' avant le gage ?',buttons:[[1,t.retry?'Relancer':'Confirmer'],[0,t.retry?'Garder le zéro':'Sans gage']]};
- if(t.gage&&Date.now()<t.gageUntil)return {id,blind,notice:false,title:'Case révélée',text:t.gage,say:t.gage};
+ if(t.gage&&Date.now()<t.gageUntil)return {id,blind,notice:false,title:'Case révélée',text:t.gage,say:g.party.mode===2?'Case révélée':t.gage};
  if(g.turnEnded&&t.note)return {id,title:Party.names[t.e],text:t.note,say:t.note};if(g.turnEnded)return t.e===8?{id,title:'Tour révélé',text:turnTotal(g)+' points · reste '+g.players[g.cur].remaining}:null;
  if(!t.e&&!t.weak)return null;
  const title=t.weak?'Sabotage':Party.names[t.e],text=t.note||t.notice||Party.info(g);
@@ -3806,7 +3806,9 @@ const journalReady=loadJournal();
 const kp={index:null,mult:1};
 $('#kpGrid').innerHTML=Array.from({length:20},(_,i)=>`<button data-n="${i+1}">${i+1}</button>`).join('');
 function setMultUI(){$$('#kpMult button').forEach(b=>b.classList.toggle('on',+b.dataset.m===kp.mult));}
+let reviewJPEG=null;
 function checkCenter(u,v,alt=null){
+  reviewJPEG=null;
   reviewShot=null;
   const uncertain=u!=null;
   if(!uncertain)[u,v]=applyH(P.H,0,0);
@@ -3916,7 +3918,16 @@ syncSettingsUI();renderSetup();show('setup');
 
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol)){addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));}
 
-window.stopSpeaker=tabletHost(()=>({active:!!g&&screen==='game',simpleFilm:window.simpleFilm,party:packet31(),box:!g||screen!=='game'||packet31()?.blind?[0,0,0,0,1,0]:window.liveBox||[0,0,0,0,1,0],seq:window.boxSeq||0,player:g?.players[g.cur]?.name||""}),null,true);
+function dmdReview(){
+ if(!g||screen!=='game'||!det.confirming||$('#centralCheck').hidden)return null;
+ const blind=g.party.turn?.e===8;
+ try{
+   reviewJPEG??=$('#closeup').toDataURL('image/jpeg',.9);
+   return {src:reviewJPEG,remaining:blind?'—':g.players[g.cur].remaining,no:g.turnDarts.length+1,
+     throws:blind?'Tour aveugle':g.turnDarts.map(d=>dartLabel(d.num,d.mult)).join('   ·   ')};
+ }catch{return null}
+}
+window.stopSpeaker=tabletHost(()=>({review:dmdReview(),active:!!g&&screen==='game',simpleFilm:window.simpleFilm,party:packet31(),box:!g||screen!=='game'||packet31()?.blind?[0,0,0,0,1,0]:window.liveBox||[0,0,0,0,1,0],seq:window.boxSeq||0,player:g?.players[g.cur]?.name||""}),null,true);
 if(window.tabletHost)window.stopTablet=tabletHost(()=>{
   if(!g||screen!=='game')return {active:false};
   const check=det.confirming&&!$('#centralCheck').hidden;

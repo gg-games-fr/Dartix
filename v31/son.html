@@ -116,7 +116,7 @@ nav{margin:6px auto}nav button{padding:9px}input{width:min(23vw,160px);accent-co
   const title=['','À toi',dart,'Total','Bust','Victoire','180'][k];
   if(dedicated&&key!==previous){
    previous=key;
-   speak(k===1?(name||'Joueur '+player)+', à toi':k===2&&m&&n!==25?['','Simple ','Double ','Triple '][m]+n:k===3?'Total '+total:title);
+   speak(k===1?(name||'Joueur '+player)+', à toi':k===2&&m&&n!==25?['','','Double ','Triple '][m]+n:k===3?'Total '+total:title);
   }
   if(blocked){plate.hidden=true;return false}
   if(last!==key){
@@ -134,7 +134,29 @@ nav{margin:6px auto}nav button{padding:9px}input{width:min(23vw,160px);accent-co
  }
 })();
 
-})</script><header><b>DARTIX</b><small>DMD VIRTUEL</small></header>
+})</script><style>
+#reviewDmd{--rim:#7ef8ff;--l:50,215,173;--r:245,98,63;position:fixed;inset:0;z-index:105;background:radial-gradient(ellipse at 9% 66%,rgba(var(--l),.27),transparent 48%),radial-gradient(ellipse at 91% 36%,rgba(var(--r),.25),transparent 48%),#060912;color:#fff;display:grid;grid-template-columns:1fr min(58vw,76dvh) 1fr;align-items:center;font:700 3.2vmin system-ui;text-align:center;isolation:isolate;overflow:hidden;pointer-events:none}
+#reviewDmd[hidden]{display:none!important}
+.gold #reviewDmd{--rim:#ffe3a3;--l:228,186,101;--r:199,112,41;background-color:#100e0b}
+#reviewDmd:before{content:'';position:absolute;inset:-120vmax;z-index:-1;background:repeating-conic-gradient(from 9deg, #fff2 0deg .18deg,transparent .3deg 18deg),repeating-radial-gradient(circle,transparent 0 16vmin,#fff2 16.1vmin 16.25vmin,transparent 16.4vmin 18vmin);mask-image:linear-gradient(90deg,transparent,#000,transparent)}
+#reviewDmd .scope{position:relative;aspect-ratio:1;border-radius:50%;padding:.55vmin;background:linear-gradient(100deg,rgb(var(--l)),#fff,rgb(var(--r)));box-shadow:-2vmin 0 7vmin rgba(var(--l),.54),2vmin 0 7vmin rgba(var(--r),.54);animation:focusDart .24s cubic-bezier(.16,.85,.25,1.14) both}
+#reviewDmd img{width:100%;height:100%;object-fit:cover;border-radius:50%;display:block;background:#111;position:absolute;inset:0;border:.55vmin solid var(--rim);box-sizing:border-box}
+#reviewDmd .data{min-width:0;margin:0 2vw;border-block:1px solid #ffffff50;background:#04060cbc;padding:3vmin .5vw}
+#reviewDmd .data span{display:block;color:var(--rim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:min(3vw,4vmin)}
+#reviewDmd .data b{background:none;color:var(--rim);-webkit-text-fill-color:currentColor;text-shadow:none;display:block;font:900 min(7vw,12vmin)/1.3 system-ui;letter-spacing:-.04em}
+#reviewDmd footer,#reviewDmd .heading{position:absolute;left:0;right:0;text-align:center;letter-spacing:.14em;color:var(--rim);font:700 3.6vmin system-ui}
+#reviewDmd footer{bottom:2.5%;color:white}#reviewDmd .heading{top:2.5%}
+@keyframes focusDart{from{transform:scale(.38);opacity:0}to{transform:scale(1);opacity:1}}
+@media(prefers-reduced-motion:reduce){#reviewDmd .scope{animation:none}}
+</style>
+<div id="reviewDmd" hidden>
+<div class="heading">IMPACT À VÉRIFIER</div>
+<div class="data"><span id="reviewName"></span><b id="reviewLeft"></b>RESTE</div>
+<div class="scope"><img alt="Gros plan du point d’impact"></div>
+<div class="data"><span>FLÉCHETTE</span><b id="reviewNo"></b>SUR 3</div>
+<footer id="reviewThrows"></footer>
+</div>
+<header><b>DARTIX</b><small>DMD VIRTUEL</small></header>
 <figure><canvas width="128" height="64"></canvas></figure><nav><button id="audio">Activer le son</button><input id="level" aria-label="Volume" type="range" value="55"><button onclick="document.fullscreenElement?document.exitFullscreen():document.documentElement.requestFullscreen()">Plein écran</button><span id="modeFX" hidden></span></nav>
 <style>
 nav{flex-wrap:wrap;gap:6px}nav button{font-size:12px;padding:7px}
@@ -473,6 +495,20 @@ if(typeof document!=='undefined'){
  };
 }
 
+const lens=document.getElementById('reviewDmd'),crop=lens.querySelector('img');
+function displayReview(msg){
+ const view=msg?.active&&msg.review;
+ if(!view||!view.src?.startsWith('data:image/jpeg;base64,')){
+   if(!lens.hidden){lens.hidden=true;crop.removeAttribute('src')}
+   return
+ }
+ if(crop.getAttribute('src')===view.src&&!lens.hidden)return;
+ document.getElementById('reviewName').textContent=msg.player;
+ document.getElementById('reviewLeft').textContent=view.remaining;
+ document.getElementById('reviewNo').textContent=view.no;
+ document.getElementById('reviewThrows').textContent=view.throws||'';
+ crop.src=view.src;lens.hidden=false;
+}
 const [host,key]=location.hash.slice(1).split('.'),label=document.querySelector('small');
 if(host&&key){
  auto=false;document.body.classList.add('live');
@@ -482,7 +518,7 @@ if(host&&key){
  const peer=new Peer(crypto.randomUUID(),{config:{iceServers:[{urls:'stun:stun.l.google.com:19302'}]}});
  let done=false,timeout=setTimeout(retry,15000),first=true,idle=false;
  function retry(){
- if(done)return;done=true;cinema.stop();clearTimeout(timeout);peer.destroy();
+ if(done)return;done=true;displayReview(null);cinema.stop();clearTimeout(timeout);peer.destroy();
  label.textContent='Reconnexion · vérifie le réseau local';setTimeout(join,3000)
  }
  peer.on('error',retry);
@@ -494,6 +530,7 @@ if(host&&key){
  if(msg.refused){done=true;clearTimeout(timeout);label.textContent=msg.refused;peer.destroy();return}
  if(!Array.isArray(msg.box)||msg.box.length!==6)return;
  clearTimeout(timeout);timeout=setTimeout(retry,14000);
+ if(done)return;displayReview(msg);
  if(msg.active===false){if(idle)return;idle=true;window.ggWait?.(true);window.dmdScore?.([0,0,0,0,1,0]);cinema.stop();partyView(null,'dmd');current=[0,0,0,0,1,0];first=true;label.textContent='● Connecté · en attente';return}
  idle=false;window.ggWait?.(false);partyView(msg.party||null,'dmd');label.textContent='● DMD connecté';
  if(first||msg.seq!==window.seq||msg.library!==window.library){
