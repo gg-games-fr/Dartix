@@ -5,7 +5,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 
-<title>Dartix V33 · Fléchettes</title>
+<title>Dartix V34 · Fléchettes</title>
 <meta name="claude:search" content="Dartix : application de fléchettes à comptage automatique par la caméra du téléphone, au style arcade néon (violet, cyan, rose). Écran d'accueil animé, calibration de la cible, parties de 301, 501 ou 701 avec jusqu'à 4 joueurs, détection des fléchettes, correction manuelle et statistiques. Installable comme une application. Ressemble à l'application Dartsmind.">
 <meta name="theme-color" content="#07031a">
 <meta name="application-name" content="Dartix">
@@ -267,7 +267,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
       <div><h3>Jeu</h3><div class="tiles" id="segStart"><button class="tile" data-v="301">301</button><button class="tile" data-v="501">501</button><button class="tile" data-v="701">701</button></div></div>
       <div id="partySetup"><button id="options31">Mode · Classique</button><button id="preMenu">Réglages &amp; écrans</button></div>
 <dialog id="mode31"><form method="dialog">
-<h3>Dartix · V33</h3>
+<h3>Dartix · V34</h3>
 <p>Choisis ta variante</p>
 <select id="level31"><option value="0">Classique</option><option value="1">Pimenté · 6 événements</option><option value="2">Déjanté · 12 événements</option><option value="3">Chaos · 16 événements</option></select>
 <p>En mode festif, la roue tourne tous les 3 ou 4 tours après un premier passage de chacun. Elle s’arrête dès qu’un joueur atteint 40 ou moins. Le centre rouge donne un bouclier.</p>
@@ -289,7 +289,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
         <button id="btnPhoto" class="btn big">🖼 Mode photo (test)</button>
       </div>
       <div class="row"><button id="guideLink" class="btn">Guide écrans</button></div>
-      <p class="muted"><span id="tfState">V33 · IA en préparation</span></p>
+      <p class="muted"><span id="tfState">V34 · IA en préparation</span></p>
       <label class="chk"><input type="checkbox" id="learnStart"> Apprentissage local</label>
       <label class="chk" id="recordSetup"><input type="checkbox" id="setupRec"> Journal avec photos avant/après</label>
       <input id="filePhoto" type="file" accept="image/*" hidden>
@@ -442,7 +442,7 @@ select{font:500 14px var(--f1);color:var(--text);background:rgba(8,4,30,.9);bord
 <div id="menu" class="modal" hidden>
   <div class="sheet" style="--c:var(--rd)">
     <div class="sheet-h"><b>Menu</b><button class="btn" id="stop31">Couper les gages</button><button id="menuClose" class="iconbtn" aria-label="Fermer">✕</button></div>
-    <button class="btn green" id="pairBtn" style="width:100%">Connecter une tablette</button><button class="btn" id="speakerBtn" style="width:100%">Connecter un DMD virtuel</button>
+    <button class="btn green" id="pairBtn" style="width:100%">Tablette vidéo (option)</button><button class="btn" id="speakerBtn" style="width:100%">Écran unifié · DMD + scores</button>
 <style>
 #ledBox{font:15px/1.45 system-ui;color:#eee;border:1px solid #6f9aad;padding:12px;border-radius:14px;background:#101329;max-width:560px;margin:6px auto;box-sizing:border-box}
 #ledBox summary{cursor:pointer;font-weight:700;color:#7bf4ff}
@@ -651,7 +651,7 @@ window.dartixLight=d=>{
       <a style="color:var(--cy)" href="labo29/">Ouvrir Dartix Labo V29.2</a><button class="btn green" id="labExport">Exporter mes corrections</button>
       <p class="muted">Fichier JSON sans photo ni nom de joueur. Aucune transmission automatique.</p>
       <button class="btn" id="forget">Effacer les exemples</button>
-      <p class="muted">V33 · Comparatif dans Stats. Les corrections près du même fil sont comparées sur ce téléphone. Trois exemples concordants et une seconde mesure permettent de départager deux simples.</p>
+      <p class="muted">V34 · Comparatif dans Stats. Les corrections près du même fil sont comparées sur ce téléphone. Trois exemples concordants et une seconde mesure permettent de départager deux simples.</p>
     </div>
     <div class="set">
       <h3>Détection</h3>
@@ -794,8 +794,8 @@ window.dartixLight=d=>{
 <div class="row"><button id="pairCopy" class="btn">Copier le lien</button><button class="btn green" id="pairHide">Masquer</button></div>
 <button id="pairStop" class="btn red" style="margin-top:12px">Arrêter le partage</button>
 </dialog><dialog id="speaker" style="background:#100a26;color:white;border:2px solid cyan;border-radius:20px;margin:auto;padding:16px;width:min(92vw,390px);text-align:center">
-<h3>DMD sonore</h3>
-<p class="muted">En cas de doute, le DMD reçoit une photo agrandie de la zone d’impact.</p><div id="speakerCode" style="background:white;width:min(100%,45dvh);margin:12px auto"></div>
+<h3>DMD + scores</h3>
+<p class="muted">Ce lien privé donne accès aux scores, aux corrections et aux gros plans. Sur l’écran, touche Activer le son.</p><div id="speakerCode" style="background:white;width:min(100%,45dvh);margin:12px auto"></div>
 <button class="btn" type="button" id="testZoom" disabled>Tester la loupe</button><p id="speakerStatus" style="margin:12px 0"></p>
 <div class="row"><button id="speakerCopy" class="btn">Copier le lien</button><button class="btn green" id="speakerHide">Masquer</button></div>
 <button id="speakerStop" class="btn red" style="margin-top:12px">Arrêter le partage</button>
@@ -1560,8 +1560,8 @@ d.innerHTML=`<style>
 document.body.append(d);
 const steps=[
 ['Prépare tes écrans','Mets le téléphone et les deux tablettes sur le même Wi-Fi avec Internet. Ouvre Dartix dans Chrome et autorise l’accès au réseau local si Chrome le demande.'],
-['Tablette des scores','Sur le téléphone, lance Détecter la cible. Dans Menu, touche « Connecter une tablette ». Scanne le QR code avec la première tablette et ouvre le lien. Tu peux y corriger les scores.'],
-['Tablette DMD','Retourne dans Menu sur le téléphone. Touche « Connecter un DMD virtuel ». Scanne ce deuxième code avec l’autre tablette. Touche « Activer le son », puis « Plein écran ».'],
+['Écran unifié','Dans Réglages et écrans, touche Écran unifié. Scanne le code sur la tablette. Les scores et les animations partagent le même écran. Touche Activer le son.'],
+['Tablette vidéo','Pour afficher aussi la caméra en continu, connecte une seconde tablette avec Tablette vidéo.'],
 ['Les variantes','Touche 301, 501 ou 701 pour choisir le mode de jeu. En mode festif, suis les consignes sur le DMD.']];
 let i=0,voice=false;
 const get=s=>d.querySelector(s);
@@ -1806,7 +1806,7 @@ function tabletHost(game, execute,dmd=false) {
     if(dmd){clearTimeout(zoomTimer);clearTimeout(ackTimer);window.testZoomImage=null;$('#testZoom').disabled=true}
     const c=remote;remote=null;c?.close();stopVideo();
     $('#pairBtn').classList.remove('connected');
-    $('#pairBtn').textContent=dmd?'Connecter un DMD virtuel':'Connecter une tablette';
+    $('#pairBtn').textContent=dmd?'Écran unifié · DMD + scores':'Tablette vidéo (option)';
     $('#pairCode').hidden=false
   }
   function stop(){
@@ -1824,7 +1824,7 @@ function tabletHost(game, execute,dmd=false) {
   try{fixed=JSON.parse(localStorage.getItem(slot))}catch{}
   const opt=document.createElement('label'),auto=document.createElement('input');
   auto.type='checkbox';opt.className='chk';
-  opt.append(auto,dmd?' Reconnecter le DMD et partager les gros plans au lancement':' Partager les scores, les commandes et la caméra de jeu au lancement');
+  opt.append(auto,dmd?' Reconnecter le DMD avec scores, commandes et gros plans au lancement':' Partager les scores, les commandes et la caméra de jeu au lancement');
   keep.before(opt);
   let retryHost, suspended=false;
   function resume(){
@@ -1862,7 +1862,7 @@ function tabletHost(game, execute,dmd=false) {
       if(peer!==p)return;
       ready=true;
       if(url){status(remote?'Tablette connectée':'Service rétabli · scanne le QR code');return;}
-      url=new URL(dmd?'v31/son.html?v=zoom2':'v31/tablette.html?v=312',document.baseURI).href+'#'+id+'.'+key;
+      url=new URL(dmd?'v31/son.html?v=34':'v31/tablette.html?v=312',document.baseURI).href+'#'+id+'.'+key;
       const qr=qrcode(0,'M');qr.addData(url);qr.make();
       $('#pairCode').innerHTML=qr.createSvgTag({cellSize:5,margin:20,scalable:true});
       status(fixed?'Ouvre le favori privé sur ton écran.':'Copie le lien ou scanne le QR code. Garde ce lien privé.');
@@ -1900,6 +1900,7 @@ function tabletHost(game, execute,dmd=false) {
           return
         }
         if(dmd){
+          if(['score','undo','next','ignore','party'].includes(msg.action)){const st=snapshot();if(st.active&&!st.blocked&&(!st.party?.blind||msg.action==='party'||st.check)&&msg.revision===revision){revision++;execute(msg,st)}send(true)}
           if(msg.zoomShown===true){clearTimeout(ackTimer);status('Loupe affichée sur le DMD')}
           return
         }
@@ -2307,13 +2308,13 @@ labStatus();
 let compare,worker,ready=false,serial29=0;
 function resetTF(){compare={requests:0,unavailable:0,auto:0,corrected:0,sent:0,ms:0}}
 resetTF();
-function tfText(){return 'V33 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
-function fallback29(){ready=false;$('#tfState').textContent='V33 · V28 seule'}
+function tfText(){return 'V34 · Confirmations V28 : '+compare.requests+' · Labo : '+(compare.requests-compare.auto)+' · Scores IA : '+compare.auto+' dont '+compare.corrected+' corrigés · Sans avis à temps : '+compare.unavailable+' · Envoi moyen : '+(compare.ms/Math.max(1,compare.sent)).toFixed(2)+' ms'}
+function fallback29(){ready=false;$('#tfState').textContent='V34 · V28 seule'}
 try{
  worker=new Worker(new URL('labo29/worker.js',document.baseURI));
  worker.onerror=fallback29;
  worker.onmessage=({data})=>{
-  if(data.ready){ready=true;$('#tfState').textContent='V33 · IA prête';return}
+  if(data.ready){ready=true;$('#tfState').textContent='V34 · IA prête';return}
   if(det.pending?.job===data.id)det.pending.ai=data
  }
 }catch{fallback29()}
@@ -3983,22 +3984,24 @@ function dmdReview(){
  const blind=g.party.turn?.e===8;
  try{
    reviewJPEG??=$('#closeup').toDataURL('image/jpeg',.9);
-   return {src:reviewJPEG,remaining:blind?'—':g.players[g.cur].remaining,no:g.turnDarts.length+1,
+   const raw=reviewShot?.raw;
+   const proposal=raw?.num&&(wireChoice(reviewShot.x,reviewShot.y,raw)||raw);
+   return {suggest:proposal?{num:proposal.num,mult:proposal.mult}:null,src:reviewJPEG,remaining:blind?'—':g.players[g.cur].remaining,no:g.turnDarts.length+1,
      throws:blind?'Tour aveugle':g.turnDarts.map(d=>dartLabel(d.num,d.mult)).join('   ·   ')};
  }catch{return null}
 }
-window.stopSpeaker=tabletHost(()=>({review:dmdReview(),active:!!g&&screen==='game',simpleFilm:window.simpleFilm,party:packet31(),box:!g||screen!=='game'||packet31()?.blind?[0,0,0,0,1,0]:window.liveBox||[0,0,0,0,1,0],seq:window.boxSeq||0,player:g?.players[g.cur]?.name||""}),null,true);
-if(window.tabletHost)window.stopTablet=tabletHost(()=>{
+function scoreState(unified=false){
   if(!g||screen!=='game')return {active:false};
   const check=det.confirming&&!$('#centralCheck').hidden;
   return {active:true,simpleFilm:window.simpleFilm,party:packet31(),box:window.liveBox,blocked:!$('#kp').hidden,check:!!check,
-    image:check?$('#closeup').toDataURL('image/jpeg',.65):null,
+    image:check&&!unified?$('#closeup').toDataURL('image/jpeg',.65):null,
     players:g.players.map(p=>({name:(p.shield?'🛡 ':'')+p.name,score:p.remaining,avg:average(p,g.start).toFixed(1),last:p.last})),
     cur:g.cur,start:g.start,bust:g.bust,over:g.over,end:g.turnEnded,clearing:det.switched,
     total:turnTotal(g),undo:!!undoStack.length,
     darts:g.turnDarts.map(d=>({label:dartLabel(d.num,d.mult),voice:dartSpeech(d.num,d.mult)})),
     message:$('#bannerMain').textContent};
-},(cmd,state)=>{
+}
+function executeScore(cmd,state){
   const {action,i,num,mult}=cmd;
   if(action==='party')return act31(cmd.v);
   if(locked31())return;
@@ -4013,10 +4016,13 @@ if(window.tabletHost)window.stopTablet=tabletHost(()=>{
      !(num===0&&mult===0||num===25&&[1,2].includes(mult)||num>=1&&num<=20&&mult>=1&&mult<=3))return;
   if(state.check){det.confirming=false;$('#centralCheck').hidden=true}
   if(add){kp.index=null;commitKp({num,mult})}else editDart(i,{num,mult});
-});
-// V33 — une seule instruction complète par prise de parole.
+}
+window.stopSpeaker=tabletHost(()=>({...scoreState(true),review:dmdReview(),active:!!g&&screen==='game',simpleFilm:window.simpleFilm,party:packet31(),box:!g||screen!=='game'||packet31()?.blind?[0,0,0,0,1,0]:window.liveBox||[0,0,0,0,1,0],seq:window.boxSeq||0,player:g?.players[g.cur]?.name||""}),executeScore,true);
+if(window.tabletHost)window.stopTablet=tabletHost(()=>scoreState(),executeScore);
+// V34 — une seule instruction complète par prise de parole.
 function parseVoice(text){
  const t=text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[-.,!?;:’']/g,' ').trim().replace(/\s+/g,' ');
+ if(['confirmer','confirme'].includes(t))return {action:'valide'};
  if(['annule','suivant','valide'].includes(t))return {action:t};
  const m=/^(correction|ajoute) (?:(simple|double|triple) )?(.+)$/.exec(t);
  if(!m)return;
