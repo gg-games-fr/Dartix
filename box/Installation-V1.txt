@@ -1,0 +1,10 @@
+Prototype Android pour afficher le DMD Dartix V34.1 en HDMI. Installation par fichier APK, sans Play Store. L’application ne remplace pas le firmware. La démo fonctionne sans téléphone. Le jeu réel nécessite le téléphone, le réseau et l’accès au service PeerJS. La reconnaissance des fléchettes reste sur le téléphone.
+
+1. Copier Dartix-Box-V1.apk sur la microSD sans la formater. Ouvrir le fichier depuis le gestionnaire de fichiers de la box. Autoriser ponctuellement l’installation depuis cette source, puis retirer cette autorisation.
+2. Ouvrir Dartix Box et essayer « Démo des scores et du son ». Utiliser Retour pour les réglages. Une souris USB est conseillée.
+3. Sur le téléphone dans Dartix, choisir « Écran unifié · DMD + scores ». Garder le lien privé, activer la reconnexion, puis copier le lien. Le coller dans un fichier texte UTF-8 appelé dartix.txt sur la microSD, sur une seule ligne.
+4. Sur la box, importer le fichier puis le retirer de la carte. Toute personne ayant le lien peut agir sur le score. Révoquer le lien sur le téléphone si besoin.
+5. Pour les essais suivants, lancer Dartix sur le téléphone. La box tente de rouvrir le DMD après démarrage Android si la case est cochée et le lien enregistré. Le firmware peut empêcher ce lancement.
+
+APK signé et vérifié. Interface testée dans Chromium avec une connexion simulée. Compatibilité réelle avec la MXQ Mini et sa version d’Android System WebView à confirmer. Éviter les comptes personnels sur une box dont les correctifs de sécurité sont anciens.
+134a8e097166fa41178955de19d7192d229ab34245ce070e3d0d95ccf2289dda  Dartix-Box-V1.apk
